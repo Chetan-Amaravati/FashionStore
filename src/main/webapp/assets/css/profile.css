@@ -1,0 +1,74 @@
+/* ========== PROFILE PAGE ========== */
+
+.profile-page {
+
+    min-height: 100vh;
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    padding: 120px 20px 60px;
+
+    background: var(--bg-cream);
+
+}
+
+/* ========== PROFILE CARD ========== */
+
+.profile-card {
+
+    width: 100%;
+
+    max-width: 700px;
+
+    background: #fff;
+
+    border-radius: 22px;
+
+    padding: 50px;
+
+    box-shadow: var(--shadow-lg);
+
+    border: 1px solid var(--border-light);
+
+}
+
+/* ========== HEADER ========== */
+
+.profile-header {
+
+    text-align: center;
+
+    margin-bottom: 40px;
+
+}
+
+.profile-avatar {
+
+    width: 100px;
+
+    height: 100px;
+
+    border-radius: 50%;
+
+    background: var(--gold);
+
+    color: #fff;
+
+    font-size: 42px;
+
+    font-weight: 700;
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    margin: 0 auto 20px;
+
+}
+
