@@ -12,11 +12,16 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.sql.Timestamp;
 import java.util.Objects;
 
 public class UserDAOImpl implements UserDAO {
 
     private static final Logger log = LoggerFactory.getLogger(UserDAOImpl.class);
+    private static final String USER_COLUMNS =
+            "user_id, name, email, password, phone, address, role, email_verified, enabled, "
+          + "password_needs_rehash, failed_login_attempts, locked_until, created_at";
+
     private final DataSource dataSource;
 
     public UserDAOImpl(DataSource dataSource) {
@@ -25,7 +30,8 @@ public class UserDAOImpl implements UserDAO {
 
     @Override
     public boolean registerUser(User user) {
-        String sql = "INSERT INTO users(name, email, password, phone, address) VALUES (?, ?, ?, ?, ?)";
+        String sql = "INSERT INTO users(name, email, password, phone, address, role, email_verified, enabled, password_needs_rehash) "
+                   + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setString(1, user.getName());
@@ -33,6 +39,10 @@ public class UserDAOImpl implements UserDAO {
             ps.setString(3, user.getPassword());
             ps.setString(4, user.getPhone());
             ps.setString(5, user.getAddress());
+            ps.setString(6, user.getRole() != null ? user.getRole() : "CUSTOMER");
+            ps.setBoolean(7, user.isEmailVerified());
+            ps.setBoolean(8, user.isEnabled());
+            ps.setBoolean(9, user.isPasswordNeedsRehash());
             int rows = ps.executeUpdate();
             if (rows > 0) {
                 try (ResultSet keys = ps.getGeneratedKeys()) {
@@ -50,26 +60,8 @@ public class UserDAOImpl implements UserDAO {
     }
 
     @Override
-    public User loginUser(String email, String password) {
-        String sql = "SELECT user_id, name, email, password, phone, address, created_at "
-                   + "FROM users WHERE email = ? AND password = ?";
-        try (Connection conn = dataSource.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, email);
-            ps.setString(2, password);
-            try (ResultSet rs = ps.executeQuery()) {
-                return rs.next() ? extractUser(rs) : null;
-            }
-        } catch (SQLException e) {
-            log.error("Failed to authenticate user email={}", email, e);
-            throw new DataAccessException("Failed to authenticate user", e);
-        }
-    }
-
-    @Override
     public User getUserById(int userId) {
-        String sql = "SELECT user_id, name, email, password, phone, address, created_at "
-                   + "FROM users WHERE user_id = ?";
+        String sql = "SELECT " + USER_COLUMNS + " FROM users WHERE user_id = ?";
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, userId);
@@ -84,8 +76,7 @@ public class UserDAOImpl implements UserDAO {
 
     @Override
     public User getUserByEmail(String email) {
-        String sql = "SELECT user_id, name, email, password, phone, address, created_at "
-                   + "FROM users WHERE email = ?";
+        String sql = "SELECT " + USER_COLUMNS + " FROM users WHERE email = ?";
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, email);
@@ -100,8 +91,7 @@ public class UserDAOImpl implements UserDAO {
 
     @Override
     public User getUserByPhone(String phone) {
-        String sql = "SELECT user_id, name, email, password, phone, address, created_at "
-                   + "FROM users WHERE phone = ?";
+        String sql = "SELECT " + USER_COLUMNS + " FROM users WHERE phone = ?";
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, phone);
@@ -132,16 +122,62 @@ public class UserDAOImpl implements UserDAO {
     }
 
     @Override
-    public boolean updatePassword(int userId, String newPassword) {
-        String sql = "UPDATE users SET password = ? WHERE user_id = ?";
+    public boolean updatePassword(int userId, String passwordHash) {
+        return upgradePasswordHash(userId, passwordHash);
+    }
+
+    @Override
+    public boolean upgradePasswordHash(int userId, String bcryptHash) {
+        String sql = "UPDATE users SET password = ?, password_needs_rehash = FALSE WHERE user_id = ?";
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, newPassword);
+            ps.setString(1, bcryptHash);
             ps.setInt(2, userId);
             return ps.executeUpdate() > 0;
         } catch (SQLException e) {
-            log.error("Failed to update password for userId={}", userId, e);
+            log.error("Failed to update password hash for userId={}", userId, e);
             throw new DataAccessException("Failed to update password", e);
+        }
+    }
+
+    @Override
+    public boolean markEmailVerified(int userId) {
+        String sql = "UPDATE users SET email_verified = TRUE WHERE user_id = ?";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, userId);
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            log.error("Failed to mark email verified for userId={}", userId, e);
+            throw new DataAccessException("Failed to verify email", e);
+        }
+    }
+
+    @Override
+    public void recordFailedLogin(int userId, int attempts, Timestamp lockedUntil) {
+        String sql = "UPDATE users SET failed_login_attempts = ?, locked_until = ? WHERE user_id = ?";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, attempts);
+            ps.setTimestamp(2, lockedUntil);
+            ps.setInt(3, userId);
+            ps.executeUpdate();
+        } catch (SQLException e) {
+            log.error("Failed to record failed login for userId={}", userId, e);
+            throw new DataAccessException("Failed to update login state", e);
+        }
+    }
+
+    @Override
+    public void resetFailedLogins(int userId) {
+        String sql = "UPDATE users SET failed_login_attempts = 0, locked_until = NULL WHERE user_id = ?";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, userId);
+            ps.executeUpdate();
+        } catch (SQLException e) {
+            log.error("Failed to reset failed logins for userId={}", userId, e);
+            throw new DataAccessException("Failed to reset login state", e);
         }
     }
 
@@ -168,6 +204,12 @@ public class UserDAOImpl implements UserDAO {
         user.setPassword(rs.getString("password"));
         user.setPhone(rs.getString("phone"));
         user.setAddress(rs.getString("address"));
+        user.setRole(rs.getString("role"));
+        user.setEmailVerified(rs.getBoolean("email_verified"));
+        user.setEnabled(rs.getBoolean("enabled"));
+        user.setPasswordNeedsRehash(rs.getBoolean("password_needs_rehash"));
+        user.setFailedLoginAttempts(rs.getInt("failed_login_attempts"));
+        user.setLockedUntil(rs.getTimestamp("locked_until"));
         user.setCreatedAt(rs.getTimestamp("created_at"));
         return user;
     }

@@ -9,6 +9,7 @@ import com.fashionstore.dao.ProductDAO;
 import com.fashionstore.dao.ProductVariantDAO;
 import com.fashionstore.dao.SizeDAO;
 import com.fashionstore.dao.UserDAO;
+import com.fashionstore.dao.UserTokenDAO;
 import com.fashionstore.dao.impl.CartDAOImpl;
 import com.fashionstore.dao.impl.CategoryDAOImpl;
 import com.fashionstore.dao.impl.ColorDAOImpl;
@@ -18,8 +19,10 @@ import com.fashionstore.dao.impl.ProductDAOImpl;
 import com.fashionstore.dao.impl.ProductVariantDAOImpl;
 import com.fashionstore.dao.impl.SizeDAOImpl;
 import com.fashionstore.dao.impl.UserDAOImpl;
+import com.fashionstore.dao.impl.UserTokenDAOImpl;
 import com.fashionstore.service.CartService;
 import com.fashionstore.service.CatalogService;
+import com.fashionstore.service.EmailService;
 import com.fashionstore.service.InventoryService;
 import com.fashionstore.service.OrderService;
 import com.fashionstore.service.UserService;
@@ -35,6 +38,7 @@ public final class ServiceRegistry {
     public static final String CONTEXT_KEY = "com.fashionstore.ServiceRegistry";
 
     private final DataSourceProvider dataSourceProvider;
+    private final EmailService emailService;
     private final UserService userService;
     private final CatalogService catalogService;
     private final InventoryService inventoryService;
@@ -46,6 +50,7 @@ public final class ServiceRegistry {
         DataSource dataSource = dataSourceProvider.getDataSource();
 
         UserDAO userDAO = new UserDAOImpl(dataSource);
+        UserTokenDAO userTokenDAO = new UserTokenDAOImpl(dataSource);
         CategoryDAO categoryDAO = new CategoryDAOImpl(dataSource);
         SizeDAO sizeDAO = new SizeDAOImpl(dataSource);
         ColorDAO colorDAO = new ColorDAOImpl(dataSource);
@@ -54,10 +59,10 @@ public final class ServiceRegistry {
         CartDAO cartDAO = new CartDAOImpl(dataSource);
         OrderDAO orderDAO = new OrderDAOImpl(dataSource);
         OrderItemDAO orderItemDAO = new OrderItemDAOImpl(dataSource);
-        // Kept available for future direct item queries
         assert orderItemDAO != null;
 
-        this.userService = new UserService(userDAO);
+        this.emailService = new EmailService();
+        this.userService = new UserService(userDAO, userTokenDAO, emailService);
         this.catalogService = new CatalogService(productDAO, categoryDAO, sizeDAO, colorDAO);
         this.inventoryService = new InventoryService(productVariantDAO);
         this.cartService = new CartService(cartDAO, productDAO, inventoryService);
@@ -74,6 +79,10 @@ public final class ServiceRegistry {
 
     public DataSourceProvider getDataSourceProvider() {
         return dataSourceProvider;
+    }
+
+    public EmailService getEmailService() {
+        return emailService;
     }
 
     public UserService getUserService() {

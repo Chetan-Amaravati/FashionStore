@@ -10,6 +10,12 @@ public class User {
     private String password;
     private String phone;
     private String address;
+    private String role = "CUSTOMER";
+    private boolean emailVerified;
+    private boolean enabled = true;
+    private boolean passwordNeedsRehash;
+    private int failedLoginAttempts;
+    private Timestamp lockedUntil;
     private Timestamp createdAt;
 
     public User() {}
@@ -62,11 +68,63 @@ public class User {
         this.address = address;
     }
 
+    public String getRole() {
+        return role;
+    }
+
+    public void setRole(String role) {
+        this.role = role;
+    }
+
+    public boolean isEmailVerified() {
+        return emailVerified;
+    }
+
+    public void setEmailVerified(boolean emailVerified) {
+        this.emailVerified = emailVerified;
+    }
+
+    public boolean isEnabled() {
+        return enabled;
+    }
+
+    public void setEnabled(boolean enabled) {
+        this.enabled = enabled;
+    }
+
+    public boolean isPasswordNeedsRehash() {
+        return passwordNeedsRehash;
+    }
+
+    public void setPasswordNeedsRehash(boolean passwordNeedsRehash) {
+        this.passwordNeedsRehash = passwordNeedsRehash;
+    }
+
+    public int getFailedLoginAttempts() {
+        return failedLoginAttempts;
+    }
+
+    public void setFailedLoginAttempts(int failedLoginAttempts) {
+        this.failedLoginAttempts = failedLoginAttempts;
+    }
+
+    public Timestamp getLockedUntil() {
+        return lockedUntil;
+    }
+
+    public void setLockedUntil(Timestamp lockedUntil) {
+        this.lockedUntil = lockedUntil;
+    }
+
     public Timestamp getCreatedAt() {
         return createdAt;
     }
 
     public void setCreatedAt(Timestamp createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public boolean isAdmin() {
+        return "ADMIN".equalsIgnoreCase(role);
     }
 }

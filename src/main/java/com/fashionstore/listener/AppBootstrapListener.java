@@ -1,15 +1,21 @@
 package com.fashionstore.listener;
 
+import com.fashionstore.config.AppConfig;
 import com.fashionstore.config.DataSourceProvider;
 import com.fashionstore.config.ServiceRegistry;
+import jakarta.servlet.ServletContext;
 import jakarta.servlet.ServletContextEvent;
 import jakarta.servlet.ServletContextListener;
+import jakarta.servlet.SessionCookieConfig;
+import jakarta.servlet.SessionTrackingMode;
 import jakarta.servlet.annotation.WebListener;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.EnumSet;
+
 /**
- * Bootstraps HikariCP, executes Flyway database migrations, and wires application services on startup.
+ * Bootstraps HikariCP, Flyway migrations, session cookie hardening, admin bootstrap, and services.
  */
 @WebListener
 public class AppBootstrapListener implements ServletContextListener {
@@ -20,11 +26,18 @@ public class AppBootstrapListener implements ServletContextListener {
     @Override
     public void contextInitialized(ServletContextEvent sce) {
         log.info("Starting FashionStore application bootstrap");
+        ServletContext context = sce.getServletContext();
+        configureSessionSecurity(context);
+
         try {
             dataSourceProvider = DataSourceProvider.fromEnvironment();
             dataSourceProvider.runMigrations();
             ServiceRegistry registry = new ServiceRegistry(dataSourceProvider);
-            sce.getServletContext().setAttribute(ServiceRegistry.CONTEXT_KEY, registry);
+            registry.getUserService().ensureBootstrapAdmin(
+                    AppConfig.get("ADMIN_BOOTSTRAP_EMAIL", "admin@fashionstore.local"),
+                    AppConfig.get("ADMIN_BOOTSTRAP_PASSWORD", "")
+            );
+            context.setAttribute(ServiceRegistry.CONTEXT_KEY, registry);
             log.info("FashionStore bootstrap completed successfully");
         } catch (RuntimeException ex) {
             log.error("FashionStore bootstrap failed", ex);
@@ -33,6 +46,18 @@ public class AppBootstrapListener implements ServletContextListener {
             }
             throw ex;
         }
+    }
+
+    private void configureSessionSecurity(ServletContext context) {
+        context.setSessionTrackingModes(EnumSet.of(SessionTrackingMode.COOKIE));
+        SessionCookieConfig cookieConfig = context.getSessionCookieConfig();
+        cookieConfig.setName("FS_SESSION");
+        cookieConfig.setHttpOnly(true);
+        boolean secureCookie = AppConfig.getBoolean("COOKIE_SECURE",
+                AppConfig.getAppBaseUrl().startsWith("https://"));
+        cookieConfig.setSecure(secureCookie);
+        cookieConfig.setAttribute("SameSite", "Lax");
+        cookieConfig.setMaxAge(1800);
     }
 
     @Override

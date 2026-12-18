@@ -38,11 +38,7 @@ public class OrderServlet extends HttpServlet {
 
     private void processOrderAction(HttpServletRequest request, HttpServletResponse response) throws IOException {
         HttpSession session = request.getSession(false);
-        User user = session != null ? (User) session.getAttribute("user") : null;
-        if (user == null) {
-            response.sendRedirect(request.getContextPath() + "/login");
-            return;
-        }
+        User user = (User) session.getAttribute("user");
 
         String action = request.getParameter("action");
         if (!"checkout".equals(action)) {
@@ -53,7 +49,7 @@ public class OrderServlet extends HttpServlet {
         try {
             int orderId = orderService.checkoutFromCart(user.getUserId());
             session.setAttribute("lastOrderId", orderId);
-            response.sendRedirect(request.getContextPath() + "/order-success.jsp");
+            response.sendRedirect(request.getContextPath() + "/order-success");
         } catch (ValidationException | ConflictException ex) {
             log.warn("Checkout blocked userId={} reason={}", user.getUserId(), ex.getMessage());
             session.setAttribute("flashError", ex.getMessage());

@@ -7,4 +7,107 @@
 
     <display-name>FashionStore</display-name>
 
+    <!-- Ordered Security & Observability Filter Pipeline -->
+    <filter>
+        <filter-name>RequestIdLoggingFilter</filter-name>
+        <filter-class>com.fashionstore.filter.RequestIdLoggingFilter</filter-class>
+        <async-supported>true</async-supported>
+    </filter>
+    <filter-mapping>
+        <filter-name>RequestIdLoggingFilter</filter-name>
+        <url-pattern>/*</url-pattern>
+    </filter-mapping>
+
+    <filter>
+        <filter-name>SecurityHeadersFilter</filter-name>
+        <filter-class>com.fashionstore.filter.SecurityHeadersFilter</filter-class>
+        <async-supported>true</async-supported>
+    </filter>
+    <filter-mapping>
+        <filter-name>SecurityHeadersFilter</filter-name>
+        <url-pattern>/*</url-pattern>
+    </filter-mapping>
+
+    <filter>
+        <filter-name>CsrfFilter</filter-name>
+        <filter-class>com.fashionstore.filter.CsrfFilter</filter-class>
+        <async-supported>true</async-supported>
+    </filter>
+    <filter-mapping>
+        <filter-name>CsrfFilter</filter-name>
+        <url-pattern>/*</url-pattern>
+    </filter-mapping>
+
+    <filter>
+        <filter-name>AuthFilter</filter-name>
+        <filter-class>com.fashionstore.filter.AuthFilter</filter-class>
+        <async-supported>true</async-supported>
+    </filter>
+    <filter-mapping>
+        <filter-name>AuthFilter</filter-name>
+        <url-pattern>/cart</url-pattern>
+        <url-pattern>/cart/*</url-pattern>
+        <url-pattern>/order</url-pattern>
+        <url-pattern>/order/*</url-pattern>
+        <url-pattern>/order-success</url-pattern>
+        <url-pattern>/orders</url-pattern>
+        <url-pattern>/orders/*</url-pattern>
+        <url-pattern>/checkout</url-pattern>
+        <url-pattern>/wishlist</url-pattern>
+        <url-pattern>/wishlist/*</url-pattern>
+        <url-pattern>/profile</url-pattern>
+        <url-pattern>/profile/*</url-pattern>
+        <url-pattern>/api/user/*</url-pattern>
+        <url-pattern>/api/cart/*</url-pattern>
+        <url-pattern>/api/notifications/*</url-pattern>
+    </filter-mapping>
+
+    <filter>
+        <filter-name>AdminFilter</filter-name>
+        <filter-class>com.fashionstore.filter.AdminFilter</filter-class>
+        <async-supported>true</async-supported>
+    </filter>
+    <filter-mapping>
+        <filter-name>AdminFilter</filter-name>
+        <url-pattern>/admin</url-pattern>
+        <url-pattern>/admin/*</url-pattern>
+        <url-pattern>/api/admin/*</url-pattern>
+    </filter-mapping>
+
+    <!-- Session & Cookie Security -->
+    <session-config>
+        <session-timeout>30</session-timeout>
+        <cookie-config>
+            <name>FS_SESSION</name>
+            <http-only>true</http-only>
+            <attribute>
+                <attribute-name>SameSite</attribute-name>
+                <attribute-value>Lax</attribute-value>
+            </attribute>
+        </cookie-config>
+        <tracking-mode>COOKIE</tracking-mode>
+    </session-config>
+
+    <!-- Custom Error Pages (never leak stack traces) -->
+    <error-page>
+        <error-code>400</error-code>
+        <location>/error?code=400</location>
+    </error-page>
+    <error-page>
+        <error-code>403</error-code>
+        <location>/error?code=403</location>
+    </error-page>
+    <error-page>
+        <error-code>404</error-code>
+        <location>/error?code=404</location>
+    </error-page>
+    <error-page>
+        <error-code>500</error-code>
+        <location>/error?code=500</location>
+    </error-page>
+    <error-page>
+        <exception-type>java.lang.Throwable</exception-type>
+        <location>/error?code=500</location>
+    </error-page>
+
 </web-app>

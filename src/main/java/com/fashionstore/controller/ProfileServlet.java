@@ -4,6 +4,7 @@ import com.fashionstore.config.ServiceRegistry;
 import com.fashionstore.model.Order;
 import com.fashionstore.model.User;
 import com.fashionstore.service.OrderService;
+import com.fashionstore.service.UserService;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
@@ -18,23 +19,30 @@ import java.util.List;
 public class ProfileServlet extends HttpServlet {
 
     private OrderService orderService;
+    private UserService userService;
 
     @Override
     public void init() {
-        orderService = ServiceRegistry.from(getServletContext()).getOrderService();
+        ServiceRegistry registry = ServiceRegistry.from(getServletContext());
+        orderService = registry.getOrderService();
+        userService = registry.getUserService();
     }
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
         HttpSession session = request.getSession(false);
-        if (session == null || session.getAttribute("user") == null) {
-            response.sendRedirect(request.getContextPath() + "/login");
-            return;
+        User sessionUser = (User) session.getAttribute("user");
+
+        User freshUser = userService.getById(sessionUser.getUserId());
+        if (freshUser != null) {
+            session.setAttribute("user", freshUser);
+            request.setAttribute("profileUser", freshUser);
+        } else {
+            request.setAttribute("profileUser", sessionUser);
         }
 
-        User user = (User) session.getAttribute("user");
-        List<Order> orders = orderService.getOrdersByUser(user.getUserId());
+        List<Order> orders = orderService.getOrdersByUser(sessionUser.getUserId());
         request.setAttribute("orders", orders);
 
         request.getRequestDispatcher("/WEB-INF/views/profile.jsp").forward(request, response);

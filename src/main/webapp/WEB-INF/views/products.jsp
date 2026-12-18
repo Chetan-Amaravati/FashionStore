@@ -1,285 +1,125 @@
 <%@ page contentType="text/html;charset=UTF-8" %>
-
-<%@ page import="java.util.*" %>
-<%@ page import="com.fashionstore.model.Product" %>
-
+<%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
+<%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-
     <meta charset="UTF-8" />
-
-    <meta name="viewport"
-          content="width=device-width, initial-scale=1.0" />
-
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="csrf-token" content="${fn:escapeXml(_csrfToken)}" />
     <title>Shop — FashionStore</title>
 
-    <!-- CSS -->
-
-    <link rel="stylesheet"
-          href="<%=request.getContextPath()%>/assets/css/base.css" />
-
-    <link rel="stylesheet"
-          href="<%=request.getContextPath()%>/assets/css/navbar.css" />
-
-    <link rel="stylesheet"
-          href="<%=request.getContextPath()%>/assets/css/products.css" />
-
-    <link rel="stylesheet"
-          href="<%=request.getContextPath()%>/assets/css/footer.css" />
-
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/base.css" />
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/navbar.css" />
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/products.css" />
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/footer.css" />
 </head>
-
 <body>
-
-<!-- NAVBAR -->
 
 <jsp:include page="/WEB-INF/views/partials/navbar.jsp" />
 
-<!-- PRODUCTS PAGE -->
-
 <section class="products-page">
-
     <div class="container">
-
-        <!-- PAGE TITLE -->
-
         <div class="products-page-title">
-
             <h2>Our Collection</h2>
-
         </div>
-
-        <!-- MAIN LAYOUT -->
 
         <div class="products-layout">
-
-            <!-- FILTER SIDEBAR -->
-
             <aside class="filter-sidebar">
-
                 <h3>Filters</h3>
-
-                <form action="<%=request.getContextPath()%>/products"
-                      method="get">
-
-                    <!-- CATEGORY -->
-
+                <form action="${pageContext.request.contextPath}/products" method="get">
                     <div class="filter-group">
-
-                        <label for="category">
-
-                            Category
-
-                        </label>
-
-                        <select name="category"
-                                id="category">
-
-                            <option value="">
-                                All Categories
-                            </option>
-
-                            <option value="men">
-                                Men
-                            </option>
-
-                            <option value="women">
-                                Women
-                            </option>
-
-                            <option value="accessories">
-                                Accessories
-                            </option>
-
-                            <option value="kids">
-                                Kids
-                            </option>
-
-                        </select>
-
+                        <label for="keyword">Keyword</label>
+                        <input type="text" id="keyword" name="keyword"
+                               value="${fn:escapeXml(selectedKeyword)}"
+                               placeholder="Search styles..." />
                     </div>
 
-                    <!-- SIZE -->
-
                     <div class="filter-group">
-
-                        <label for="size">
-
-                            Size
-
-                        </label>
-
-                        <select name="size"
-                                id="size">
-
-                            <option value="">
-                                All Sizes
-                            </option>
-
-                            <option value="S">S</option>
-
-                            <option value="M">M</option>
-
-                            <option value="L">L</option>
-
-                            <option value="XL">XL</option>
-
+                        <label for="category">Category</label>
+                        <select name="category" id="category">
+                            <option value="">All Categories</option>
+                            <c:forEach var="cat" items="${categories}">
+                                <option value="${fn:escapeXml(fn:toLowerCase(cat.categoryName))}"
+                                        <c:if test="${fn:toLowerCase(selectedCategory) eq fn:toLowerCase(cat.categoryName) or selectedCategoryId eq cat.categoryId.toString()}">selected</c:if>>
+                                    <c:out value="${cat.categoryName}" />
+                                </option>
+                            </c:forEach>
                         </select>
-
                     </div>
 
-                    <!-- PRICE -->
+                    <div class="filter-group">
+                        <label for="size">Size</label>
+                        <select name="size" id="size">
+                            <option value="">All Sizes</option>
+                            <c:forEach var="sz" items="${sizes}">
+                                <option value="${fn:escapeXml(sz.sizeName)}"
+                                        <c:if test="${selectedSize eq sz.sizeName}">selected</c:if>>
+                                    <c:out value="${sz.sizeName}" />
+                                </option>
+                            </c:forEach>
+                        </select>
+                    </div>
 
                     <div class="filter-group">
-
-                        <label>
-
-                            Price Range
-
-                        </label>
-
+                        <label for="minPrice">Price Range (₹)</label>
                         <div class="filter-price-row">
-
-                            <input type="number"
-                                   name="minPrice"
+                            <input type="number" id="minPrice" name="minPrice" min="0"
+                                   aria-label="Minimum price"
+                                   value="${fn:escapeXml(selectedMinPrice)}"
                                    placeholder="Min" />
-
-                            <input type="number"
-                                   name="maxPrice"
+                            <input type="number" id="maxPrice" name="maxPrice" min="0"
+                                   aria-label="Maximum price"
+                                   value="${fn:escapeXml(selectedMaxPrice)}"
                                    placeholder="Max" />
-
                         </div>
-
                     </div>
 
-                    <!-- BUTTON -->
-
-                    <button type="submit"
-                            class="btn btn-gold btn-sm">
-
-                        Apply Filters
-
-                    </button>
-
+                    <button type="submit" class="btn btn-gold btn-sm">Apply Filters</button>
+                    <a href="${pageContext.request.contextPath}/products"
+                       class="btn btn-outline btn-sm" style="display:block;margin-top:10px;">Reset</a>
                 </form>
-
             </aside>
 
-            <!-- PRODUCT GRID -->
-
             <div class="product-grid">
-
-                <%
-
-                List<Product> products =
-                (List<Product>) request.getAttribute("productList");
-
-                if(products != null && !products.isEmpty()){
-
-                    for(Product product : products){
-
-                %>
-
-                <!-- PRODUCT CARD -->
-
-                <div class="product-card">
-
-                    <!-- IMAGE -->
-
-                    <div class="card-img">
-
-                        <img src="<%=request.getContextPath()%>/assets/images/<%=product.getImageUrl()%>"
-                             alt="<%=product.getName()%>" />
-
-                    </div>
-
-                    <!-- BODY -->
-
-                    <div class="card-body">
-
-                        <h4>
-
-                            <%=product.getName()%>
-
-                        </h4>
-
-                        <div class="price">
-
-                            ₹ <%=product.getPrice()%>
-
+                <c:choose>
+                    <c:when test="${not empty productList}">
+                        <c:forEach var="product" items="${productList}">
+                            <div class="product-card" style="display:flex;flex-direction:column;">
+                                <div class="card-img">
+                                    <img src="${pageContext.request.contextPath}/assets/images/${fn:escapeXml(product.imageUrl)}"
+                                         alt="${fn:escapeXml(product.name)}" />
+                                </div>
+                                <div class="card-body" style="display:flex;flex-direction:column;flex:1;justify-content:space-between;">
+                                    <div>
+                                        <h4><c:out value="${product.name}" /></h4>
+                                        <div class="price">₹ <fmt:formatNumber value="${product.price}" minFractionDigits="2" maxFractionDigits="2" /></div>
+                                    </div>
+                                    <form action="${pageContext.request.contextPath}/cart" method="post">
+                                        <input type="hidden" name="_csrf" value="${fn:escapeXml(_csrfToken)}" />
+                                        <input type="hidden" name="action" value="add" />
+                                        <input type="hidden" name="productId" value="${product.productId}" />
+                                        <button type="submit" class="btn btn-gold btn-sm">Add to Cart</button>
+                                    </form>
+                                </div>
+                            </div>
+                        </c:forEach>
+                    </c:when>
+                    <c:otherwise>
+                        <div class="cart-empty" style="grid-column:1/-1;">
+                            <div class="empty-icon">🛒</div>
+                            <h3>No products found</h3>
+                            <p>Try adjusting your filters to find what you're looking for.</p>
                         </div>
-
-                        <!-- ADD TO CART -->
-
-                        <form action="<%=request.getContextPath()%>/cart"
-                              method="post">
-
-                            <input type="hidden"
-                                   name="action"
-                                   value="add" />
-
-                            <input type="hidden"
-                                   name="productId"
-                                   value="<%=product.getProductId()%>" />
-
-                            <button type="submit"
-                                    class="btn btn-gold btn-sm">
-
-                                Add to Cart
-
-                            </button>
-
-                        </form>
-
-                    </div>
-
-                </div>
-
-                <%
-                    }
-                } else {
-                %>
-
-                <!-- EMPTY -->
-
-                <div class="cart-empty"
-                     style="grid-column:1/-1;">
-
-                    <div class="empty-icon">
-
-                        🛒
-
-                    </div>
-
-                    <h3>No products found</h3>
-
-                    <p>
-
-                        Try adjusting your filters
-                        to find what you're looking for.
-
-                    </p>
-
-                </div>
-
-                <%
-                }
-                %>
-
+                    </c:otherwise>
+                </c:choose>
             </div>
-
         </div>
-
     </div>
-
 </section>
-
-<!-- FOOTER -->
 
 <jsp:include page="/WEB-INF/views/partials/footer.jsp" />
 
 </body>
-
 </html>

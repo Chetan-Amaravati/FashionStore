@@ -34,11 +34,7 @@ public class CartServlet extends HttpServlet {
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws IOException {
         HttpSession session = request.getSession(false);
-        User user = session != null ? (User) session.getAttribute("user") : null;
-        if (user == null) {
-            response.sendRedirect(request.getContextPath() + "/login");
-            return;
-        }
+        User user = (User) session.getAttribute("user");
 
         String action = request.getParameter("action");
         if (action == null || action.isBlank()) {
@@ -76,11 +72,7 @@ public class CartServlet extends HttpServlet {
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
         HttpSession session = request.getSession(false);
-        User user = session != null ? (User) session.getAttribute("user") : null;
-        if (user == null) {
-            response.sendRedirect(request.getContextPath() + "/login");
-            return;
-        }
+        User user = (User) session.getAttribute("user");
 
         String action = request.getParameter("action");
         if ("remove".equals(action)) {

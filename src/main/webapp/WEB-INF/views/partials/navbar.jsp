@@ -1,117 +1,57 @@
 <%@ page contentType="text/html;charset=UTF-8" %>
+<%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
 
 <nav class="navbar">
-
     <div class="navbar-logo">
-
-        <a href="<%=request.getContextPath()%>/">
-
+        <a href="${pageContext.request.contextPath}/">
             <span class="logo-icon">◆</span>
-
             FashionStore
-
         </a>
-
     </div>
 
-    <button class="navbar-toggle">
-
-        ☰
-
-    </button>
+    <button class="navbar-toggle" type="button" aria-label="Toggle navigation">☰</button>
 
     <div class="navbar-center">
-
-        <a href="<%=request.getContextPath()%>/home">
-
-            Home
-
-        </a>
-
-        <a href="<%=request.getContextPath()%>/products">
-
-            Shop
-
-        </a>
-
-        <a href="<%=request.getContextPath()%>/cart">
-
-            Cart
-
-        </a>
-
+        <a href="${pageContext.request.contextPath}/home">Home</a>
+        <a href="${pageContext.request.contextPath}/products">Shop</a>
+        <a href="${pageContext.request.contextPath}/cart">Cart</a>
+        <c:if test="${not empty sessionScope.user and sessionScope.user.admin}">
+            <a href="${pageContext.request.contextPath}/admin/dashboard">Admin</a>
+        </c:if>
     </div>
 
     <div class="navbar-right">
-
         <div class="navbar-search">
-
-            <span class="search-icon">
-
-                🔍
-
-            </span>
-
-            <form action="<%=request.getContextPath()%>/products"
-                  method="get">
-
+            <span class="search-icon" aria-hidden="true">🔍</span>
+            <form action="${pageContext.request.contextPath}/products" method="get">
                 <input type="text"
-                       name="search"
+                       name="keyword"
+                       aria-label="Search products"
+                       value="${fn:escapeXml(selectedKeyword)}"
                        placeholder="Search products..." />
-
             </form>
-
         </div>
-		<a href="<%=request.getContextPath()%>/profile"
-		   class="profile-icon-link">
-		
-		    <span class="profile-icon">
-		
-		        👤
-		
-		    </span>
-		
-		</a>
+
+        <a href="${pageContext.request.contextPath}/profile"
+           class="profile-icon-link"
+           aria-label="Profile">
+            <span class="profile-icon">👤</span>
+        </a>
 
         <div class="navbar-auth">
-
-            <%
-            Object user =
-            session.getAttribute("user");
-
-            if(user != null){
-            %>
-
-                <a href="<%=request.getContextPath()%>/logout"
-                   class="btn-nav-gold">
-
-                    Logout
-
-                </a>
-
-            <%
-            } else {
-            %>
-
-                <a href="<%=request.getContextPath()%>/login">
-
-                    Login
-
-                </a>
-
-                <a href="<%=request.getContextPath()%>/register"
-                   class="btn-nav-gold">
-
-                    Register
-
-                </a>
-
-            <%
-            }
-            %>
-
+            <c:choose>
+                <c:when test="${not empty sessionScope.user}">
+                    <form action="${pageContext.request.contextPath}/logout" method="post" style="display:inline;">
+                        <input type="hidden" name="_csrf" value="${fn:escapeXml(_csrfToken)}" />
+                        <button type="submit" class="btn-nav-gold">Logout</button>
+                    </form>
+                </c:when>
+                <c:otherwise>
+                    <a href="${pageContext.request.contextPath}/login">Login</a>
+                    <a href="${pageContext.request.contextPath}/register" class="btn-nav-gold">Register</a>
+                </c:otherwise>
+            </c:choose>
         </div>
-
     </div>
-
 </nav>

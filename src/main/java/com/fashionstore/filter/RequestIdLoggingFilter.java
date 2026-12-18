@@ -5,7 +5,6 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
-import jakarta.servlet.annotation.WebFilter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
@@ -18,7 +17,6 @@ import java.util.UUID;
 /**
  * Assigns a correlation request ID to SLF4J MDC and records structured HTTP access timing logs.
  */
-@WebFilter(filterName = "RequestIdLoggingFilter", urlPatterns = "/*")
 public class RequestIdLoggingFilter implements Filter {
 
     private static final Logger log = LoggerFactory.getLogger(RequestIdLoggingFilter.class);

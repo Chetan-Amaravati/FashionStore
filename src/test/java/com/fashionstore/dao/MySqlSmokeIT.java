@@ -10,27 +10,32 @@ import com.fashionstore.dao.impl.ProductDAOImpl;
 import com.fashionstore.dao.impl.ProductVariantDAOImpl;
 import com.fashionstore.dao.impl.SizeDAOImpl;
 import com.fashionstore.dao.impl.UserDAOImpl;
+import com.fashionstore.dao.impl.UserTokenDAOImpl;
 import com.fashionstore.model.Cart;
 import com.fashionstore.model.Product;
 import com.fashionstore.model.User;
 import com.fashionstore.service.CartService;
+import com.fashionstore.service.EmailService;
 import com.fashionstore.service.InventoryService;
 import com.fashionstore.service.OrderService;
 import com.fashionstore.service.UserService;
+import com.fashionstore.util.PasswordUtil;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import javax.sql.DataSource;
 import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.Statement;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Integration smoke test verifying Flyway migration against a clean MySQL database,
- * DAO operations, transactional checkout, and zero leaked HikariCP connections.
+ * Integration smoke test verifying Flyway migrations against a clean MySQL database,
+ * security hardening (BCrypt, legacy password rehash, SQLi resistance), DAO/service flows,
+ * and zero leaked HikariCP connections.
  */
 class MySqlSmokeIT {
 
@@ -88,14 +93,16 @@ class MySqlSmokeIT {
     }
 
     @Test
-    void userRegistrationCartAndOrderFlowDoesNotLeakConnections() {
+    void userRegistrationBcryptSqliRejectionLegacyUpgradeAndOrderFlow() throws Exception {
         UserDAO userDAO = new UserDAOImpl(dataSource);
+        UserTokenDAO tokenDAO = new UserTokenDAOImpl(dataSource);
+        EmailService emailService = new EmailService();
         ProductDAO productDAO = new ProductDAOImpl(dataSource);
         ProductVariantDAO variantDAO = new ProductVariantDAOImpl(dataSource);
         CartDAO cartDAO = new CartDAOImpl(dataSource);
         OrderDAO orderDAO = new OrderDAOImpl(dataSource);
 
-        UserService userService = new UserService(userDAO);
+        UserService userService = new UserService(userDAO, tokenDAO, emailService);
         InventoryService inventoryService = new InventoryService(variantDAO);
         CartService cartService = new CartService(cartDAO, productDAO, inventoryService);
         OrderService orderService = new OrderService(dataSource, orderDAO, cartDAO, productDAO, inventoryService);
@@ -103,15 +110,38 @@ class MySqlSmokeIT {
         User user = new User();
         user.setName("Integration Buyer");
         user.setEmail("buyer.it@fashionstore.local");
-        user.setPassword("PlaintextForPhase1");
+        user.setPassword("StrongPass123!");
         user.setPhone("9876543210");
         user.setAddress("Bengaluru, India");
         assertTrue(userService.register(user));
 
-        User loggedIn = userService.login("buyer.it@fashionstore.local", "PlaintextForPhase1");
+        User persisted = userDAO.getUserByEmail("buyer.it@fashionstore.local");
+        assertNotNull(persisted);
+        assertTrue(PasswordUtil.isBcryptHash(persisted.getPassword()));
+        assertEquals("CUSTOMER", persisted.getRole());
+
+        // SQL injection attempts fail cleanly
+        assertNull(userService.login("' OR '1'='1", "' OR '1'='1", "127.0.0.1"));
+        assertNull(userService.login("buyer.it@fashionstore.local", "' OR '1'='1", "127.0.0.1"));
+
+        User loggedIn = userService.login("buyer.it@fashionstore.local", "StrongPass123!", "127.0.0.1");
         assertNotNull(loggedIn);
         assertEquals(user.getUserId(), loggedIn.getUserId());
 
+        // Verify legacy plaintext password row transparently upgrades on login
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(
+                     "INSERT INTO users(name, email, password, phone, address, role, password_needs_rehash) "
+                   + "VALUES ('Legacy User', 'legacy.it@fashionstore.local', 'oldplain123', '9000000001', 'Delhi', 'CUSTOMER', TRUE)")) {
+            ps.executeUpdate();
+        }
+        User upgraded = userService.login("legacy.it@fashionstore.local", "oldplain123", "127.0.0.1");
+        assertNotNull(upgraded);
+        User afterRehash = userDAO.getUserByEmail("legacy.it@fashionstore.local");
+        assertTrue(PasswordUtil.isBcryptHash(afterRehash.getPassword()));
+        assertFalse(afterRehash.isPasswordNeedsRehash());
+
+        // Cart + checkout flow
         int stockBefore = inventoryService.getTotalStockForProduct(1);
         cartService.addToCart(loggedIn.getUserId(), 1, 2);
         List<Cart> cart = cartService.getCartItems(loggedIn.getUserId());
