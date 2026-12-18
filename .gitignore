@@ -1,0 +1,30 @@
+# Build output
+target/
+*.war
+*.ear
+*.jar
+
+# Eclipse / IDE metadata
+.settings/
+.classpath
+.project
+.factorypath
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+
+# Environment & local secrets
+.env
+.env.local
+.env.*.local
+
+# Uploads & logs
+uploads/
+logs/
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db

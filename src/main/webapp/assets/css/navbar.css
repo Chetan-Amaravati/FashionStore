@@ -1,0 +1,220 @@
+/* ========== NAVBAR.CSS ========== */
+.navbar {
+    position: sticky;
+    top: 0;
+    z-index: 1000;
+    background-color: var(--navbar-dark);
+    padding: 0 40px;
+    height: 70px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    box-shadow: 0 2px 20px rgba(0,0,0,0.15);
+}
+
+.navbar-logo a {
+    font-family: var(--font-heading);
+    font-size: 26px;
+    font-weight: 700;
+    color: var(--gold);
+    letter-spacing: 1px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.navbar-logo .logo-icon {
+    font-size: 22px;
+}
+
+.navbar-center {
+    display: flex;
+    align-items: center;
+    gap: 36px;
+}
+
+.navbar-center a {
+    color: #fff;
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    position: relative;
+    padding: 4px 0;
+}
+
+.navbar-center a::after {
+    content: '';
+    position: absolute;
+    bottom: -2px;
+    left: 0;
+    width: 0;
+    height: 2px;
+    background: var(--gold);
+    transition: width 0.3s ease;
+}
+
+.navbar-center a:hover::after,
+.navbar-center a.active::after {
+    width: 100%;
+}
+
+.navbar-center a:hover {
+    color: var(--gold);
+}
+
+.navbar-right {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+}
+
+.navbar-search {
+    position: relative;
+}
+
+.navbar-search input {
+    width: 200px;
+    padding: 9px 16px 9px 38px;
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 25px;
+    background: rgba(255,255,255,0.08);
+    color: #fff;
+    font-size: 13px;
+    outline: none;
+    transition: var(--transition);
+}
+
+.navbar-search input::placeholder {
+    color: rgba(255,255,255,0.5);
+}
+
+.navbar-search input:focus {
+    border-color: var(--gold);
+    background: rgba(255,255,255,0.12);
+    width: 240px;
+}
+
+.navbar-search .search-icon {
+    position: absolute;
+    left: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: rgba(255,255,255,0.5);
+    font-size: 14px;
+    pointer-events: none;
+}
+
+.navbar-auth a,
+.navbar-auth button {
+    color: #fff;
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.5px;
+    background: none;
+    border: none;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.navbar-auth a:hover,
+.navbar-auth button:hover {
+    color: var(--gold);
+}
+
+.navbar-auth .btn-nav-gold {
+    background: var(--gold);
+    color: #fff;
+    padding: 8px 22px;
+    border-radius: 25px;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.navbar-auth .btn-nav-gold:hover {
+    background: var(--gold-hover);
+}
+
+.navbar-user {
+    color: rgba(255,255,255,0.8);
+    font-size: 14px;
+}
+
+.navbar-user strong {
+    color: var(--gold);
+}
+
+/* Mobile menu toggle */
+.navbar-toggle {
+    display: none;
+    background: none;
+    border: none;
+    color: #fff;
+    font-size: 24px;
+    cursor: pointer;
+}
+
+@media (max-width: 768px) {
+    .navbar {
+        padding: 0 20px;
+        flex-wrap: wrap;
+        height: auto;
+        padding-top: 16px;
+        padding-bottom: 16px;
+    }
+
+    .navbar-toggle {
+        display: block;
+    }
+
+    .navbar-center {
+        display: none;
+        width: 100%;
+        flex-direction: column;
+        gap: 16px;
+        padding: 20px 0 8px;
+        order: 3;
+    }
+
+    .navbar-center.open {
+        display: flex;
+    }
+
+    .navbar-right {
+        order: 2;
+        gap: 12px;
+    }
+
+    .navbar-search input {
+        width: 140px;
+    }
+
+    .navbar-search input:focus {
+        width: 160px;
+    }
+
+    .navbar-auth .btn-nav-gold {
+        padding: 6px 16px;
+    }
+	/* ========== PROFILE ICON ========== */
+	
+	.profile-icon-link{
+	    display:flex;
+	    align-items:center;
+	    justify-content:center;
+	    text-decoration:none;
+	    margin-right:14px;
+	}
+	
+	.profile-icon{
+	    font-size:22px;
+	    color:#fff;
+	    transition:0.3s ease;
+	}
+	
+	.profile-icon-link:hover .profile-icon{
+	    color:var(--gold);
+	    transform:scale(1.08);
+	}
+}
