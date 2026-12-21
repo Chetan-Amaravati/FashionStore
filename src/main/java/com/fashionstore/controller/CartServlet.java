@@ -1,12 +1,14 @@
 package com.fashionstore.controller;
 
 import com.fashionstore.config.ServiceRegistry;
+import com.fashionstore.dto.CheckoutSummary;
 import com.fashionstore.exception.ConflictException;
 import com.fashionstore.exception.NotFoundException;
 import com.fashionstore.exception.ValidationException;
 import com.fashionstore.model.Cart;
 import com.fashionstore.model.User;
 import com.fashionstore.service.CartService;
+import com.fashionstore.service.OrderService;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
@@ -24,15 +26,17 @@ public class CartServlet extends HttpServlet {
 
     private static final Logger log = LoggerFactory.getLogger(CartServlet.class);
     private CartService cartService;
+    private OrderService orderService;
 
     @Override
     public void init() {
-        cartService = ServiceRegistry.from(getServletContext()).getCartService();
+        ServiceRegistry reg = ServiceRegistry.from(getServletContext());
+        cartService = reg.getCartService();
+        orderService = reg.getOrderService();
     }
 
     @Override
-    protected void doPost(HttpServletRequest request, HttpServletResponse response)
-            throws IOException {
+    protected void doPost(HttpServletRequest request, HttpServletResponse response) throws IOException {
         HttpSession session = request.getSession(false);
         User user = (User) session.getAttribute("user");
 
@@ -44,9 +48,10 @@ public class CartServlet extends HttpServlet {
         try {
             switch (action) {
                 case "add" -> {
-                    int productId = parseRequiredPositiveInt(request.getParameter("productId"), "productId");
+                    Integer variantId = parseOptionalPositiveInt(request.getParameter("variantId"));
+                    Integer productId = parseOptionalPositiveInt(request.getParameter("productId"));
                     int quantity = parsePositiveIntOrDefault(request.getParameter("quantity"), 1);
-                    cartService.addToCart(user.getUserId(), productId, quantity);
+                    cartService.addVariantToCart(user.getUserId(), productId, variantId, quantity);
                 }
                 case "update" -> {
                     int cartId = parseRequiredPositiveInt(request.getParameter("cartId"), "cartId");
@@ -60,6 +65,7 @@ public class CartServlet extends HttpServlet {
                 case "clear" -> cartService.clearCart(user.getUserId());
                 default -> throw new ValidationException("Unsupported cart action");
             }
+            session.setAttribute("cartCount", cartService.getTotalItemCount(user.getUserId()));
         } catch (ValidationException | NotFoundException | ConflictException ex) {
             log.warn("Cart action failed userId={} action={} reason={}", user.getUserId(), action, ex.getMessage());
             session.setAttribute("flashError", ex.getMessage());
@@ -74,20 +80,13 @@ public class CartServlet extends HttpServlet {
         HttpSession session = request.getSession(false);
         User user = (User) session.getAttribute("user");
 
-        String action = request.getParameter("action");
-        if ("remove".equals(action)) {
-            try {
-                int cartId = parseRequiredPositiveInt(request.getParameter("cartId"), "cartId");
-                cartService.removeFromCart(user.getUserId(), cartId);
-            } catch (ValidationException ex) {
-                session.setAttribute("flashError", ex.getMessage());
-            }
-            response.sendRedirect(request.getContextPath() + "/cart");
-            return;
-        }
-
         List<Cart> cartItems = cartService.getCartItems(user.getUserId());
+        int totalCount = cartItems.stream().mapToInt(Cart::getQuantity).sum();
+        session.setAttribute("cartCount", totalCount);
+
+        CheckoutSummary summary = orderService.calculateSummary(cartItems, "STANDARD", null);
         request.setAttribute("cartItems", cartItems);
+        request.setAttribute("summary", summary);
         request.getRequestDispatcher("/WEB-INF/views/cart.jsp").forward(request, response);
     }
 
@@ -103,6 +102,18 @@ public class CartServlet extends HttpServlet {
             return val;
         } catch (NumberFormatException ex) {
             throw new ValidationException("Invalid numeric value for " + field);
+        }
+    }
+
+    private static Integer parseOptionalPositiveInt(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        try {
+            int val = Integer.parseInt(raw.trim());
+            return val > 0 ? val : null;
+        } catch (NumberFormatException ex) {
+            throw new ValidationException("Invalid numeric parameter");
         }
     }
 

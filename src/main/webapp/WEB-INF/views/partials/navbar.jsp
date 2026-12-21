@@ -15,7 +15,17 @@
     <div class="navbar-center">
         <a href="${pageContext.request.contextPath}/home">Home</a>
         <a href="${pageContext.request.contextPath}/products">Shop</a>
-        <a href="${pageContext.request.contextPath}/cart">Cart</a>
+        <a href="${pageContext.request.contextPath}/cart">
+            Cart
+            <span id="nav-cart-count" class="cart-badge"
+                  style="display:${not empty sessionScope.cartCount and sessionScope.cartCount > 0 ? 'inline-flex' : 'none'};">
+                <c:out value="${not empty sessionScope.cartCount ? sessionScope.cartCount : 0}" />
+            </span>
+        </a>
+        <c:if test="${not empty sessionScope.user}">
+            <a href="${pageContext.request.contextPath}/wishlist">Wishlist</a>
+            <a href="${pageContext.request.contextPath}/orders">Orders</a>
+        </c:if>
         <c:if test="${not empty sessionScope.user and sessionScope.user.admin}">
             <a href="${pageContext.request.contextPath}/admin/dashboard">Admin</a>
         </c:if>
@@ -55,3 +65,4 @@
         </div>
     </div>
 </nav>
+<script src="${pageContext.request.contextPath}/assets/js/store.js" defer></script>

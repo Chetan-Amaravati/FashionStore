@@ -7,6 +7,7 @@ import com.fashionstore.exception.NotFoundException;
 import com.fashionstore.exception.ValidationException;
 import com.fashionstore.model.Cart;
 import com.fashionstore.model.Product;
+import com.fashionstore.model.ProductVariant;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -31,40 +32,48 @@ class CartAndOrderServiceTest {
 
     @Test
     void addToCartRejectsNonPositiveQuantity() {
-        assertThrows(ValidationException.class, () -> cartService.addToCart(1, 1, 0));
-        assertThrows(ValidationException.class, () -> cartService.addToCart(1, 1, -3));
+        assertThrows(ValidationException.class, () -> cartService.addVariantToCart(1, 1, 10, 0));
+        assertThrows(ValidationException.class, () -> cartService.addVariantToCart(1, 1, 10, -3));
     }
 
     @Test
-    void addToCartThrowsNotFoundWhenProductMissing() {
-        when(productDAO.getProductById(999)).thenReturn(null);
-        assertThrows(NotFoundException.class, () -> cartService.addToCart(1, 999, 1));
+    void addToCartThrowsNotFoundWhenVariantMissing() {
+        when(inventoryService.getVariantById(999)).thenReturn(null);
+        assertThrows(NotFoundException.class, () -> cartService.addVariantToCart(1, null, 999, 1));
     }
 
     @Test
-    void addToCartRejectsWhenInsufficientStock() {
+    void addToCartRejectsWhenInsufficientVariantStock() {
         Product p = new Product(1, "Blazer", "Wool", 6499.0, 1, "men.jpg");
-        when(productDAO.getProductById(1)).thenReturn(p);
-        when(cartDAO.getCartItem(1, 1)).thenReturn(null);
-        when(inventoryService.hasAvailableStock(1, 3)).thenReturn(false);
+        p.setActive(true);
+        ProductVariant pv = new ProductVariant(10, 1, 3, 1, 2);
+        pv.setSizeName("M");
+        pv.setColorName("Black");
 
-        assertThrows(ConflictException.class, () -> cartService.addToCart(1, 1, 3));
+        when(inventoryService.getVariantById(10)).thenReturn(pv);
+        when(productDAO.getProductById(1)).thenReturn(p);
+        when(cartDAO.getCartItemByVariant(1, 10)).thenReturn(null);
+
+        assertThrows(ConflictException.class, () -> cartService.addVariantToCart(1, 1, 10, 3));
     }
 
     @Test
-    void addToCartIncrementsExistingLineItem() {
+    void addToCartIncrementsExistingVariantLineItem() {
         Product p = new Product(1, "Shirt", "Cotton", 1899.0, 1, "men-shirt.jpg");
+        p.setActive(true);
+        ProductVariant pv = new ProductVariant(10, 1, 3, 1, 10);
         Cart existing = new Cart();
-        existing.setCartId(10);
+        existing.setCartId(55);
         existing.setUserId(1);
         existing.setProductId(1);
+        existing.setVariantId(10);
         existing.setQuantity(2);
 
+        when(inventoryService.getVariantById(10)).thenReturn(pv);
         when(productDAO.getProductById(1)).thenReturn(p);
-        when(cartDAO.getCartItem(1, 1)).thenReturn(existing);
-        when(inventoryService.hasAvailableStock(1, 3)).thenReturn(true);
+        when(cartDAO.getCartItemByVariant(1, 10)).thenReturn(existing);
 
-        cartService.addToCart(1, 1, 1);
-        verify(cartDAO).updateCartQuantity(10, 3);
+        cartService.addVariantToCart(1, 1, 10, 1);
+        verify(cartDAO).updateCartQuantity(55, 3);
     }
 }

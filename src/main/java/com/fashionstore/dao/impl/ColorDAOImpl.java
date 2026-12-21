@@ -27,13 +27,13 @@ public class ColorDAOImpl implements ColorDAO {
 
     @Override
     public List<Color> getAllColors() {
-        String sql = "SELECT color_id, color_name FROM colors ORDER BY color_id ASC";
+        String sql = "SELECT color_id, color_name, hex_code FROM colors ORDER BY color_id ASC";
         List<Color> colors = new ArrayList<>();
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
-                colors.add(new Color(rs.getInt("color_id"), rs.getString("color_name")));
+                colors.add(new Color(rs.getInt("color_id"), rs.getString("color_name"), rs.getString("hex_code")));
             }
             return colors;
         } catch (SQLException e) {
@@ -44,13 +44,13 @@ public class ColorDAOImpl implements ColorDAO {
 
     @Override
     public Optional<Color> getColorById(int colorId) {
-        String sql = "SELECT color_id, color_name FROM colors WHERE color_id = ?";
+        String sql = "SELECT color_id, color_name, hex_code FROM colors WHERE color_id = ?";
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, colorId);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
-                    return Optional.of(new Color(rs.getInt("color_id"), rs.getString("color_name")));
+                    return Optional.of(new Color(rs.getInt("color_id"), rs.getString("color_name"), rs.getString("hex_code")));
                 }
                 return Optional.empty();
             }
@@ -62,13 +62,13 @@ public class ColorDAOImpl implements ColorDAO {
 
     @Override
     public Optional<Color> getColorByName(String colorName) {
-        String sql = "SELECT color_id, color_name FROM colors WHERE LOWER(color_name) = LOWER(?)";
+        String sql = "SELECT color_id, color_name, hex_code FROM colors WHERE LOWER(color_name) = LOWER(?)";
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, colorName);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
-                    return Optional.of(new Color(rs.getInt("color_id"), rs.getString("color_name")));
+                    return Optional.of(new Color(rs.getInt("color_id"), rs.getString("color_name"), rs.getString("hex_code")));
                 }
                 return Optional.empty();
             }

@@ -4,6 +4,7 @@ import com.fashionstore.model.ProductVariant;
 
 import java.sql.Connection;
 import java.util.List;
+import java.util.Map;
 
 public interface ProductVariantDAO {
 
@@ -20,6 +21,10 @@ public interface ProductVariantDAO {
     boolean updateStock(int variantId, int quantity);
 
     boolean decrementStockInTransaction(Connection conn, int variantId, int quantity);
+
+    boolean restoreStockInTransaction(Connection conn, int variantId, int quantity);
+
+    Map<Integer, ProductVariant> lockVariantsForUpdate(Connection conn, List<Integer> variantIds);
 
     int getTotalStockForProduct(int productId);
 

@@ -4,18 +4,16 @@ public class Category {
 
     private int categoryId;
     private String categoryName;
+    private String slug;
 
-    // Default Constructor
     public Category() {
     }
 
-    // Parameterized Constructor
     public Category(int categoryId, String categoryName) {
         this.categoryId = categoryId;
         this.categoryName = categoryName;
+        this.slug = categoryName != null ? categoryName.toLowerCase().replace(" ", "-") : "";
     }
-
-    // Getters and Setters
 
     public int getCategoryId() {
         return categoryId;
@@ -31,5 +29,13 @@ public class Category {
 
     public void setCategoryName(String categoryName) {
         this.categoryName = categoryName;
+    }
+
+    public String getSlug() {
+        return slug;
+    }
+
+    public void setSlug(String slug) {
+        this.slug = slug;
     }
 }

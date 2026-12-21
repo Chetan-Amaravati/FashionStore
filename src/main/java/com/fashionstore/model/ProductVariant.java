@@ -9,6 +9,7 @@ public class ProductVariant {
     private int stockQuantity;
     private String sizeName;
     private String colorName;
+    private String colorHex = "#1C1C1C";
 
     public ProductVariant() {
     }
@@ -75,5 +76,13 @@ public class ProductVariant {
 
     public void setColorName(String colorName) {
         this.colorName = colorName;
+    }
+
+    public String getColorHex() {
+        return colorHex;
+    }
+
+    public void setColorHex(String colorHex) {
+        this.colorHex = colorHex;
     }
 }

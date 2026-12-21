@@ -16,7 +16,7 @@
     <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/home.css" />
     <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/footer.css" />
 </head>
-<body>
+<body data-ctx="${fn:escapeXml(pageContext.request.contextPath)}" data-auth="${not empty sessionScope.user}">
 
 <jsp:include page="/WEB-INF/views/partials/navbar.jsp" />
 
@@ -77,15 +77,21 @@
 
         <div class="featured-grid">
             <c:forEach var="product" items="${featuredProducts}">
-                <div class="product-card">
-                    <div class="card-img">
+                <div class="product-card" style="display:flex;flex-direction:column;">
+                    <a href="${pageContext.request.contextPath}${product.seoPath}" class="card-img">
                         <img src="${pageContext.request.contextPath}/assets/images/${fn:escapeXml(product.imageUrl)}"
                              alt="${fn:escapeXml(product.name)}" />
-                    </div>
-                    <div class="card-body">
-                        <h4><c:out value="${product.name}" /></h4>
-                        <div class="price">₹ <fmt:formatNumber value="${product.price}" minFractionDigits="2" maxFractionDigits="2" /></div>
-                        <form action="${pageContext.request.contextPath}/cart" method="post">
+                    </a>
+                    <div class="card-body" style="display:flex;flex-direction:column;flex:1;justify-content:space-between;">
+                        <div>
+                            <h4>
+                                <a href="${pageContext.request.contextPath}${product.seoPath}">
+                                    <c:out value="${product.name}" />
+                                </a>
+                            </h4>
+                            <div class="price">₹ <fmt:formatNumber value="${product.price}" minFractionDigits="2" maxFractionDigits="2" /></div>
+                        </div>
+                        <form action="${pageContext.request.contextPath}/cart" method="post" class="js-ajax-cart-form">
                             <input type="hidden" name="_csrf" value="${fn:escapeXml(_csrfToken)}" />
                             <input type="hidden" name="action" value="add" />
                             <input type="hidden" name="productId" value="${product.productId}" />

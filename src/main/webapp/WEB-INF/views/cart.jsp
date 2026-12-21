@@ -8,18 +8,18 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="csrf-token" content="${fn:escapeXml(_csrfToken)}" />
-    <title>Cart — FashionStore</title>
+    <title>Shopping Cart — FashionStore</title>
 
     <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/base.css" />
     <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/navbar.css" />
     <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/cart.css" />
     <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/footer.css" />
 </head>
-<body>
+<body data-ctx="${fn:escapeXml(pageContext.request.contextPath)}" data-auth="${not empty sessionScope.user}">
 
 <jsp:include page="/WEB-INF/views/partials/navbar.jsp" />
 
-<section class="cart-page">
+<section class="cart-page" id="cart-page-root">
     <div class="container">
         <div class="cart-page-title">
             <h2>Shopping Cart</h2>
@@ -34,7 +34,6 @@
 
         <c:choose>
             <c:when test="${not empty cartItems}">
-                <c:set var="total" value="0" />
                 <div class="cart-layout">
                     <table class="cart-table">
                         <thead>
@@ -48,13 +47,26 @@
                         </thead>
                         <tbody>
                         <c:forEach var="item" items="${cartItems}">
-                            <c:set var="subtotal" value="${item.price * item.quantity}" />
-                            <c:set var="total" value="${total + subtotal}" />
-                            <tr>
+                            <tr data-cart-id="${item.cartId}" data-variant-id="${item.variantId}">
                                 <td data-label="Product">
                                     <div class="cart-item-info">
+                                        <img src="${pageContext.request.contextPath}/assets/images/${fn:escapeXml(item.imageUrl)}"
+                                             alt="${fn:escapeXml(item.productName)}" />
                                         <div>
-                                            <div class="item-name"><c:out value="${item.productName}" /></div>
+                                            <div class="item-name">
+                                                <a href="${pageContext.request.contextPath}/product/${item.productId}-${fn:escapeXml(item.productSlug)}">
+                                                    <c:out value="${item.productName}" />
+                                                </a>
+                                            </div>
+                                            <div class="item-size">
+                                                Size: <strong><c:out value="${item.sizeName}" /></strong> ·
+                                                Color: <strong><c:out value="${item.colorName}" /></strong>
+                                            </div>
+                                            <c:if test="${item.availableStock < item.quantity}">
+                                                <div class="stock-badge out" style="margin-top:4px;">
+                                                    Only <c:out value="${item.availableStock}" /> left in stock
+                                                </div>
+                                            </c:if>
                                         </div>
                                     </div>
                                 </td>
@@ -62,17 +74,22 @@
                                     ₹ <fmt:formatNumber value="${item.price}" minFractionDigits="2" maxFractionDigits="2" />
                                 </td>
                                 <td data-label="Quantity">
-                                    <span class="cart-qty"><c:out value="${item.quantity}" /></span>
+                                    <div class="qty-stepper">
+                                        <button type="button" class="js-qty-dec" aria-label="Decrease quantity">−</button>
+                                        <span class="js-qty-value"><c:out value="${item.quantity}" /></span>
+                                        <button type="button" class="js-qty-inc" aria-label="Increase quantity"
+                                                <c:if test="${item.quantity >= item.availableStock or item.quantity >= 20}">disabled</c:if>>+</button>
+                                    </div>
                                 </td>
-                                <td data-label="Subtotal" class="cart-price">
-                                    ₹ <fmt:formatNumber value="${subtotal}" minFractionDigits="2" maxFractionDigits="2" />
+                                <td data-label="Subtotal" class="cart-price js-line-subtotal">
+                                    ₹ <fmt:formatNumber value="${item.price * item.quantity}" minFractionDigits="2" maxFractionDigits="2" />
                                 </td>
                                 <td data-label="Action">
                                     <form action="${pageContext.request.contextPath}/cart" method="post" style="display:inline;">
                                         <input type="hidden" name="_csrf" value="${fn:escapeXml(_csrfToken)}" />
                                         <input type="hidden" name="action" value="remove" />
                                         <input type="hidden" name="cartId" value="${item.cartId}" />
-                                        <button type="submit" class="btn-remove">Remove</button>
+                                        <button type="submit" class="btn-remove js-remove-item">Remove</button>
                                     </form>
                                 </td>
                             </tr>
@@ -82,16 +99,33 @@
 
                     <div class="cart-summary">
                         <h3>Order Summary</h3>
+                        <div class="summary-row">
+                            <span>Subtotal</span>
+                            <span id="summary-subtotal">₹ <fmt:formatNumber value="${summary.subtotal()}" minFractionDigits="2" maxFractionDigits="2" /></span>
+                        </div>
+                        <div class="summary-row">
+                            <span>Estimated GST (12%)</span>
+                            <span id="summary-tax">₹ <fmt:formatNumber value="${summary.tax()}" minFractionDigits="2" maxFractionDigits="2" /></span>
+                        </div>
+                        <div class="summary-row">
+                            <span>Standard Shipping</span>
+                            <span id="summary-shipping">
+                                <c:choose>
+                                    <c:when test="${summary.shipping() == 0}">FREE</c:when>
+                                    <c:otherwise>₹ <fmt:formatNumber value="${summary.shipping()}" minFractionDigits="2" maxFractionDigits="2" /></c:otherwise>
+                                </c:choose>
+                            </span>
+                        </div>
                         <div class="summary-row total">
-                            <span>Total</span>
-                            <span class="amount">₹ <fmt:formatNumber value="${total}" minFractionDigits="2" maxFractionDigits="2" /></span>
+                            <span>Estimated Total</span>
+                            <span class="amount" id="summary-total">
+                                ₹ <fmt:formatNumber value="${summary.total()}" minFractionDigits="2" maxFractionDigits="2" />
+                            </span>
                         </div>
 
-                        <form action="${pageContext.request.contextPath}/order" method="post">
-                            <input type="hidden" name="_csrf" value="${fn:escapeXml(_csrfToken)}" />
-                            <input type="hidden" name="action" value="checkout" />
-                            <button type="submit" class="btn btn-gold">Proceed to Checkout</button>
-                        </form>
+                        <a href="${pageContext.request.contextPath}/checkout" class="btn btn-gold">
+                            Proceed to Checkout
+                        </a>
 
                         <a href="${pageContext.request.contextPath}/products"
                            class="btn btn-outline btn-sm mt-2"
@@ -113,6 +147,7 @@
     </div>
 </section>
 
+<script src="${pageContext.request.contextPath}/assets/js/cart.js" defer></script>
 <jsp:include page="/WEB-INF/views/partials/footer.jsp" />
 
 </body>

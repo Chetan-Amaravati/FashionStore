@@ -5,12 +5,20 @@ public class Cart {
     private int cartId;
     private int userId;
     private int productId;
+    private int variantId;
     private int quantity;
 
     // UI projection fields
     private String productName;
+    private String productSlug;
     private double price;
     private String imageUrl;
+    private int sizeId;
+    private String sizeName;
+    private int colorId;
+    private String colorName;
+    private String colorHex;
+    private int availableStock;
 
     public Cart() {}
 
@@ -38,6 +46,14 @@ public class Cart {
         this.productId = productId;
     }
 
+    public int getVariantId() {
+        return variantId;
+    }
+
+    public void setVariantId(int variantId) {
+        this.variantId = variantId;
+    }
+
     public int getQuantity() {
         return quantity;
     }
@@ -54,6 +70,14 @@ public class Cart {
         this.productName = productName;
     }
 
+    public String getProductSlug() {
+        return productSlug;
+    }
+
+    public void setProductSlug(String productSlug) {
+        this.productSlug = productSlug;
+    }
+
     public double getPrice() {
         return price;
     }
@@ -68,5 +92,53 @@ public class Cart {
 
     public void setImageUrl(String imageUrl) {
         this.imageUrl = imageUrl;
+    }
+
+    public int getSizeId() {
+        return sizeId;
+    }
+
+    public void setSizeId(int sizeId) {
+        this.sizeId = sizeId;
+    }
+
+    public String getSizeName() {
+        return sizeName;
+    }
+
+    public void setSizeName(String sizeName) {
+        this.sizeName = sizeName;
+    }
+
+    public int getColorId() {
+        return colorId;
+    }
+
+    public void setColorId(int colorId) {
+        this.colorId = colorId;
+    }
+
+    public String getColorName() {
+        return colorName;
+    }
+
+    public void setColorName(String colorName) {
+        this.colorName = colorName;
+    }
+
+    public String getColorHex() {
+        return colorHex;
+    }
+
+    public void setColorHex(String colorHex) {
+        this.colorHex = colorHex;
+    }
+
+    public int getAvailableStock() {
+        return availableStock;
+    }
+
+    public void setAvailableStock(int availableStock) {
+        this.availableStock = availableStock;
     }
 }

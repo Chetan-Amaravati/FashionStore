@@ -15,19 +15,32 @@
     <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/products.css" />
     <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/footer.css" />
 </head>
-<body>
+<body data-ctx="${fn:escapeXml(pageContext.request.contextPath)}" data-auth="${not empty sessionScope.user}">
 
 <jsp:include page="/WEB-INF/views/partials/navbar.jsp" />
 
 <section class="products-page">
     <div class="container">
-        <div class="products-page-title">
-            <h2>Our Collection</h2>
+        <div class="products-page-title" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+            <div>
+                <h2>Our Collection</h2>
+                <c:if test="${not empty pagedProducts}">
+                    <p style="color:#777;font-size:14px;margin-top:4px;">
+                        Showing <c:out value="${fn:length(productList)}" /> of <c:out value="${pagedProducts.totalItems()}" /> items
+                    </p>
+                </c:if>
+            </div>
         </div>
+
+        <c:if test="${not empty filterError}">
+            <div style="margin-bottom:20px;background:#fef2f2;color:#c0392b;padding:12px 16px;border-radius:8px;">
+                <c:out value="${filterError}" />
+            </div>
+        </c:if>
 
         <div class="products-layout">
             <aside class="filter-sidebar">
-                <h3>Filters</h3>
+                <h3>Filters &amp; Sort</h3>
                 <form action="${pageContext.request.contextPath}/products" method="get">
                     <div class="filter-group">
                         <label for="keyword">Keyword</label>
@@ -41,8 +54,8 @@
                         <select name="category" id="category">
                             <option value="">All Categories</option>
                             <c:forEach var="cat" items="${categories}">
-                                <option value="${fn:escapeXml(fn:toLowerCase(cat.categoryName))}"
-                                        <c:if test="${fn:toLowerCase(selectedCategory) eq fn:toLowerCase(cat.categoryName) or selectedCategoryId eq cat.categoryId.toString()}">selected</c:if>>
+                                <option value="${fn:escapeXml(cat.slug)}"
+                                        <c:if test="${fn:toLowerCase(selectedCategory) eq fn:toLowerCase(cat.categoryName) or fn:toLowerCase(selectedCategory) eq fn:toLowerCase(cat.slug) or selectedCategoryId eq cat.categoryId.toString()}">selected</c:if>>
                                     <c:out value="${cat.categoryName}" />
                                 </option>
                             </c:forEach>
@@ -63,6 +76,31 @@
                     </div>
 
                     <div class="filter-group">
+                        <label for="color">Color</label>
+                        <select name="color" id="color">
+                            <option value="">All Colors</option>
+                            <c:forEach var="clr" items="${colors}">
+                                <option value="${fn:escapeXml(clr.colorName)}"
+                                        <c:if test="${selectedColor eq clr.colorName}">selected</c:if>>
+                                    <c:out value="${clr.colorName}" />
+                                </option>
+                            </c:forEach>
+                        </select>
+                    </div>
+
+                    <div class="filter-group">
+                        <label for="sort">Sort By</label>
+                        <select name="sort" id="sort">
+                            <option value="default" <c:if test="${selectedSort eq 'default'}">selected</c:if>>Featured</option>
+                            <option value="newest" <c:if test="${selectedSort eq 'newest'}">selected</c:if>>Newest</option>
+                            <option value="price_asc" <c:if test="${selectedSort eq 'price_asc'}">selected</c:if>>Price: Low to High</option>
+                            <option value="price_desc" <c:if test="${selectedSort eq 'price_desc'}">selected</c:if>>Price: High to Low</option>
+                            <option value="popular" <c:if test="${selectedSort eq 'popular'}">selected</c:if>>Most Popular</option>
+                            <option value="rating" <c:if test="${selectedSort eq 'rating'}">selected</c:if>>Highest Rated</option>
+                        </select>
+                    </div>
+
+                    <div class="filter-group">
                         <label for="minPrice">Price Range (₹)</label>
                         <div class="filter-price-row">
                             <input type="number" id="minPrice" name="minPrice" min="0"
@@ -76,44 +114,110 @@
                         </div>
                     </div>
 
+                    <div class="filter-group" style="display:flex;align-items:center;gap:8px;">
+                        <input type="checkbox" id="inStock" name="inStock" value="true" style="width:auto;"
+                               <c:if test="${selectedInStock}">checked</c:if> />
+                        <label for="inStock" style="margin:0;">In-Stock Only</label>
+                    </div>
+
                     <button type="submit" class="btn btn-gold btn-sm">Apply Filters</button>
                     <a href="${pageContext.request.contextPath}/products"
                        class="btn btn-outline btn-sm" style="display:block;margin-top:10px;">Reset</a>
                 </form>
             </aside>
 
-            <div class="product-grid">
-                <c:choose>
-                    <c:when test="${not empty productList}">
-                        <c:forEach var="product" items="${productList}">
-                            <div class="product-card" style="display:flex;flex-direction:column;">
-                                <div class="card-img">
-                                    <img src="${pageContext.request.contextPath}/assets/images/${fn:escapeXml(product.imageUrl)}"
-                                         alt="${fn:escapeXml(product.name)}" />
-                                </div>
-                                <div class="card-body" style="display:flex;flex-direction:column;flex:1;justify-content:space-between;">
-                                    <div>
-                                        <h4><c:out value="${product.name}" /></h4>
-                                        <div class="price">₹ <fmt:formatNumber value="${product.price}" minFractionDigits="2" maxFractionDigits="2" /></div>
+            <div>
+                <div class="product-grid">
+                    <c:choose>
+                        <c:when test="${not empty productList}">
+                            <c:forEach var="product" items="${productList}">
+                                <div class="product-card" style="display:flex;flex-direction:column;">
+                                    <a href="${pageContext.request.contextPath}${product.seoPath}" class="card-img">
+                                        <img src="${pageContext.request.contextPath}/assets/images/${fn:escapeXml(product.imageUrl)}"
+                                             alt="${fn:escapeXml(product.name)}" />
+                                    </a>
+                                    <div class="card-body" style="display:flex;flex-direction:column;flex:1;justify-content:space-between;">
+                                        <div>
+                                            <div style="font-size:12px;color:#888;margin-bottom:4px;">
+                                                <c:out value="${product.categoryName}" />
+                                                <c:if test="${product.reviewCount > 0}">
+                                                    · ★ <fmt:formatNumber value="${product.avgRating}" minFractionDigits="1" maxFractionDigits="1" />
+                                                    (<c:out value="${product.reviewCount}" />)
+                                                </c:if>
+                                            </div>
+                                            <h4>
+                                                <a href="${pageContext.request.contextPath}${product.seoPath}">
+                                                    <c:out value="${product.name}" />
+                                                </a>
+                                            </h4>
+                                            <div class="price">₹ <fmt:formatNumber value="${product.price}" minFractionDigits="2" maxFractionDigits="2" /></div>
+                                            <div style="margin-bottom:12px;">
+                                                <c:choose>
+                                                    <c:when test="${product.totalStock <= 0}">
+                                                        <span class="stock-badge out">Out of Stock</span>
+                                                    </c:when>
+                                                    <c:when test="${product.totalStock <= 5}">
+                                                        <span class="stock-badge low">Only <c:out value="${product.totalStock}" /> left</span>
+                                                    </c:when>
+                                                    <c:otherwise>
+                                                        <span class="stock-badge in">In Stock</span>
+                                                    </c:otherwise>
+                                                </c:choose>
+                                            </div>
+                                        </div>
+
+                                        <div style="display:flex;gap:8px;align-items:center;">
+                                            <form action="${pageContext.request.contextPath}/cart" method="post"
+                                                  class="js-ajax-cart-form" style="flex:1;">
+                                                <input type="hidden" name="_csrf" value="${fn:escapeXml(_csrfToken)}" />
+                                                <input type="hidden" name="action" value="add" />
+                                                <input type="hidden" name="productId" value="${product.productId}" />
+                                                <button type="submit" class="btn btn-gold btn-sm"
+                                                        <c:if test="${product.totalStock <= 0}">disabled</c:if>>
+                                                    <c:choose>
+                                                        <c:when test="${product.totalStock <= 0}">Sold Out</c:when>
+                                                        <c:otherwise>Quick Add</c:otherwise>
+                                                    </c:choose>
+                                                </button>
+                                            </form>
+                                            <a href="${pageContext.request.contextPath}${product.seoPath}"
+                                               class="btn btn-outline btn-sm" style="width:auto;padding:10px 14px;"
+                                               title="Choose size and color">Options</a>
+                                        </div>
                                     </div>
-                                    <form action="${pageContext.request.contextPath}/cart" method="post">
-                                        <input type="hidden" name="_csrf" value="${fn:escapeXml(_csrfToken)}" />
-                                        <input type="hidden" name="action" value="add" />
-                                        <input type="hidden" name="productId" value="${product.productId}" />
-                                        <button type="submit" class="btn btn-gold btn-sm">Add to Cart</button>
-                                    </form>
                                 </div>
+                            </c:forEach>
+                        </c:when>
+                        <c:otherwise>
+                            <div class="cart-empty" style="grid-column:1/-1;">
+                                <div class="empty-icon">🛒</div>
+                                <h3>No products found</h3>
+                                <p>Try adjusting your filters to find what you're looking for.</p>
                             </div>
+                        </c:otherwise>
+                    </c:choose>
+                </div>
+
+                <c:if test="${not empty pagedProducts and pagedProducts.totalPages() > 1}">
+                    <nav class="pagination-bar" aria-label="Product pagination">
+                        <c:forEach var="pNum" begin="1" end="${pagedProducts.totalPages()}">
+                            <c:url var="pageUrl" value="/products">
+                                <c:param name="page" value="${pNum}" />
+                                <c:if test="${not empty selectedKeyword}"><c:param name="keyword" value="${selectedKeyword}" /></c:if>
+                                <c:if test="${not empty selectedCategory}"><c:param name="category" value="${selectedCategory}" /></c:if>
+                                <c:if test="${not empty selectedSize}"><c:param name="size" value="${selectedSize}" /></c:if>
+                                <c:if test="${not empty selectedColor}"><c:param name="color" value="${selectedColor}" /></c:if>
+                                <c:if test="${not empty selectedMinPrice}"><c:param name="minPrice" value="${selectedMinPrice}" /></c:if>
+                                <c:if test="${not empty selectedMaxPrice}"><c:param name="maxPrice" value="${selectedMaxPrice}" /></c:if>
+                                <c:if test="${not empty selectedSort}"><c:param name="sort" value="${selectedSort}" /></c:if>
+                                <c:if test="${selectedInStock}"><c:param name="inStock" value="true" /></c:if>
+                            </c:url>
+                            <a href="${pageUrl}" class="page-link ${pNum eq pagedProducts.page() ? 'active' : ''}">
+                                <c:out value="${pNum}" />
+                            </a>
                         </c:forEach>
-                    </c:when>
-                    <c:otherwise>
-                        <div class="cart-empty" style="grid-column:1/-1;">
-                            <div class="empty-icon">🛒</div>
-                            <h3>No products found</h3>
-                            <p>Try adjusting your filters to find what you're looking for.</p>
-                        </div>
-                    </c:otherwise>
-                </c:choose>
+                    </nav>
+                </c:if>
             </div>
         </div>
     </div>

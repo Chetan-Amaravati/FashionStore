@@ -5,6 +5,7 @@ import com.fashionstore.exception.ConflictException;
 import com.fashionstore.exception.UnauthorizedException;
 import com.fashionstore.exception.ValidationException;
 import com.fashionstore.model.User;
+import com.fashionstore.service.CartService;
 import com.fashionstore.service.UserService;
 import com.fashionstore.util.CsrfUtil;
 import com.fashionstore.util.ValidationUtil;
@@ -24,10 +25,13 @@ public class AuthServlet extends HttpServlet {
 
     private static final Logger log = LoggerFactory.getLogger(AuthServlet.class);
     private UserService userService;
+    private CartService cartService;
 
     @Override
     public void init() {
-        userService = ServiceRegistry.from(getServletContext()).getUserService();
+        ServiceRegistry reg = ServiceRegistry.from(getServletContext());
+        userService = reg.getUserService();
+        cartService = reg.getCartService();
     }
 
     @Override
@@ -99,6 +103,7 @@ public class AuthServlet extends HttpServlet {
                 HttpSession session = request.getSession(true);
                 CsrfUtil.rotateToken(session);
                 session.setAttribute("user", user);
+                session.setAttribute("cartCount", cartService.getTotalItemCount(user.getUserId()));
 
                 String target = resolveSafeNextUrl(request, next, user);
                 response.sendRedirect(target);

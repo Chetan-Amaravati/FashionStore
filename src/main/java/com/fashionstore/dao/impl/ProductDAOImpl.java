@@ -1,8 +1,10 @@
 package com.fashionstore.dao.impl;
 
 import com.fashionstore.dao.ProductDAO;
+import com.fashionstore.dto.PagedResult;
 import com.fashionstore.exception.DataAccessException;
 import com.fashionstore.model.Product;
+import com.fashionstore.model.ProductImage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -19,10 +21,14 @@ public class ProductDAOImpl implements ProductDAO {
 
     private static final Logger log = LoggerFactory.getLogger(ProductDAOImpl.class);
     private static final String BASE_SELECT =
-            "SELECT p.product_id, p.name, p.description, p.price, p.category_id, "
-          + "c.category_name, p.image_url, p.created_at "
+            "SELECT p.product_id, p.name, p.slug, p.description, p.price, p.category_id, "
+          + "c.category_name, c.slug AS category_slug, p.image_url, p.featured, p.active, "
+          + "p.avg_rating, p.review_count, p.total_sold, p.created_at, "
+          + "COALESCE(st.total_stock, 0) AS total_stock "
           + "FROM products p "
-          + "JOIN categories c ON p.category_id = c.category_id ";
+          + "JOIN categories c ON p.category_id = c.category_id "
+          + "LEFT JOIN (SELECT product_id, SUM(stock_quantity) AS total_stock "
+          + "           FROM product_variants GROUP BY product_id) st ON p.product_id = st.product_id ";
 
     private final DataSource dataSource;
 
@@ -32,7 +38,7 @@ public class ProductDAOImpl implements ProductDAO {
 
     @Override
     public List<Product> getAllProducts() {
-        String sql = BASE_SELECT + "ORDER BY p.product_id ASC";
+        String sql = BASE_SELECT + "WHERE p.active = TRUE ORDER BY p.product_id ASC";
         List<Product> list = new ArrayList<>();
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql);
@@ -49,7 +55,7 @@ public class ProductDAOImpl implements ProductDAO {
 
     @Override
     public List<Product> getFeaturedProducts(int limit) {
-        String sql = BASE_SELECT + "ORDER BY p.product_id ASC LIMIT ?";
+        String sql = BASE_SELECT + "WHERE p.active = TRUE ORDER BY p.featured DESC, p.product_id ASC LIMIT ?";
         List<Product> list = new ArrayList<>();
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -83,7 +89,7 @@ public class ProductDAOImpl implements ProductDAO {
 
     @Override
     public List<Product> getProductsByCategory(int categoryId) {
-        String sql = BASE_SELECT + "WHERE p.category_id = ? ORDER BY p.product_id ASC";
+        String sql = BASE_SELECT + "WHERE p.active = TRUE AND p.category_id = ? ORDER BY p.product_id ASC";
         List<Product> list = new ArrayList<>();
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -101,6 +107,55 @@ public class ProductDAOImpl implements ProductDAO {
     }
 
     @Override
+    public List<Product> getRelatedProducts(int productId, int categoryId, int limit) {
+        String sql = BASE_SELECT + "WHERE p.active = TRUE AND p.category_id = ? AND p.product_id <> ? "
+                   + "ORDER BY p.total_sold DESC, p.product_id ASC LIMIT ?";
+        List<Product> list = new ArrayList<>();
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, categoryId);
+            ps.setInt(2, productId);
+            ps.setInt(3, Math.max(1, limit));
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    list.add(extractProduct(rs));
+                }
+            }
+            return list;
+        } catch (SQLException e) {
+            log.error("Failed to load related products for productId={}", productId, e);
+            throw new DataAccessException("Failed to load related products", e);
+        }
+    }
+
+    @Override
+    public List<ProductImage> getProductImages(int productId) {
+        String sql = "SELECT image_id, product_id, image_url, alt_text, sort_order, is_primary "
+                   + "FROM product_images WHERE product_id = ? ORDER BY is_primary DESC, sort_order ASC, image_id ASC";
+        List<ProductImage> images = new ArrayList<>();
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, productId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    ProductImage img = new ProductImage();
+                    img.setImageId(rs.getInt("image_id"));
+                    img.setProductId(rs.getInt("product_id"));
+                    img.setImageUrl(rs.getString("image_url"));
+                    img.setAltText(rs.getString("alt_text"));
+                    img.setSortOrder(rs.getInt("sort_order"));
+                    img.setPrimary(rs.getBoolean("is_primary"));
+                    images.add(img);
+                }
+            }
+            return images;
+        } catch (SQLException e) {
+            log.error("Failed to load product images for productId={}", productId, e);
+            throw new DataAccessException("Failed to load product images", e);
+        }
+    }
+
+    @Override
     public List<Product> searchProducts(String keyword) {
         return filterProducts(keyword, null, null, null, null, null);
     }
@@ -114,61 +169,100 @@ public class ProductDAOImpl implements ProductDAO {
     @Override
     public List<Product> filterProducts(String keyword, Integer categoryId, String size, String color,
                                         Double minPrice, Double maxPrice) {
-        StringBuilder sql = new StringBuilder(
-                "SELECT DISTINCT p.product_id, p.name, p.description, p.price, p.category_id, "
-              + "c.category_name, p.image_url, p.created_at "
-              + "FROM products p "
-              + "JOIN categories c ON p.category_id = c.category_id "
-              + "LEFT JOIN product_variants pv ON p.product_id = pv.product_id "
-              + "LEFT JOIN sizes s ON pv.size_id = s.size_id "
-              + "LEFT JOIN colors clr ON pv.color_id = clr.color_id "
-              + "WHERE 1=1"
-        );
+        return browseProducts(keyword, categoryId, size, color, minPrice, maxPrice, false, "default", 1, 200).items();
+    }
+
+    @Override
+    public PagedResult<Product> browseProducts(String keyword, Integer categoryId, String size, String color,
+                                               Double minPrice, Double maxPrice, boolean inStockOnly,
+                                               String sortBy, int page, int pageSize) {
+        int safePage = Math.max(1, page);
+        int safePageSize = Math.min(48, Math.max(1, pageSize));
+        int offset = (safePage - 1) * safePageSize;
+
+        StringBuilder whereClause = new StringBuilder(" WHERE p.active = TRUE");
         List<Object> params = new ArrayList<>();
 
         if (keyword != null && !keyword.isBlank()) {
-            sql.append(" AND (LOWER(p.name) LIKE ? OR LOWER(COALESCE(p.description, '')) LIKE ?)");
+            whereClause.append(" AND (LOWER(p.name) LIKE ? OR LOWER(COALESCE(p.description, '')) LIKE ?)");
             String escaped = "%" + escapeLike(keyword.trim().toLowerCase()) + "%";
             params.add(escaped);
             params.add(escaped);
         }
         if (categoryId != null) {
-            sql.append(" AND p.category_id = ?");
+            whereClause.append(" AND p.category_id = ?");
             params.add(categoryId);
         }
-        if (size != null && !size.isBlank()) {
-            sql.append(" AND LOWER(s.size_name) = LOWER(?)");
-            params.add(size.trim());
-        }
-        if (color != null && !color.isBlank()) {
-            sql.append(" AND LOWER(clr.color_name) = LOWER(?)");
-            params.add(color.trim());
-        }
         if (minPrice != null) {
-            sql.append(" AND p.price >= ?");
+            whereClause.append(" AND p.price >= ?");
             params.add(minPrice);
         }
         if (maxPrice != null) {
-            sql.append(" AND p.price <= ?");
+            whereClause.append(" AND p.price <= ?");
             params.add(maxPrice);
         }
-        sql.append(" ORDER BY p.product_id ASC");
-
-        List<Product> list = new ArrayList<>();
-        try (Connection conn = dataSource.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql.toString())) {
-            for (int i = 0; i < params.size(); i++) {
-                ps.setObject(i + 1, params.get(i));
+        if ((size != null && !size.isBlank()) || (color != null && !color.isBlank()) || inStockOnly) {
+            whereClause.append(" AND EXISTS (SELECT 1 FROM product_variants pv "
+                    + "JOIN sizes s ON pv.size_id = s.size_id "
+                    + "JOIN colors clr ON pv.color_id = clr.color_id "
+                    + "WHERE pv.product_id = p.product_id");
+            if (size != null && !size.isBlank()) {
+                whereClause.append(" AND LOWER(s.size_name) = LOWER(?)");
+                params.add(size.trim());
             }
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    list.add(extractProduct(rs));
+            if (color != null && !color.isBlank()) {
+                whereClause.append(" AND LOWER(clr.color_name) = LOWER(?)");
+                params.add(color.trim());
+            }
+            if (inStockOnly) {
+                whereClause.append(" AND pv.stock_quantity > 0");
+            }
+            whereClause.append(")");
+        }
+
+        String orderClause = switch (sortBy != null ? sortBy : "default") {
+            case "price_asc" -> " ORDER BY p.price ASC, p.product_id ASC";
+            case "price_desc" -> " ORDER BY p.price DESC, p.product_id ASC";
+            case "newest" -> " ORDER BY p.created_at DESC, p.product_id DESC";
+            case "popular" -> " ORDER BY p.total_sold DESC, p.avg_rating DESC, p.product_id ASC";
+            case "rating" -> " ORDER BY p.avg_rating DESC, p.review_count DESC, p.product_id ASC";
+            default -> " ORDER BY p.featured DESC, p.product_id ASC";
+        };
+
+        String countSql = "SELECT COUNT(*) FROM products p" + whereClause;
+        String dataSql = BASE_SELECT + whereClause + orderClause + " LIMIT ? OFFSET ?";
+
+        long totalItems;
+        List<Product> list = new ArrayList<>();
+        try (Connection conn = dataSource.getConnection()) {
+            try (PreparedStatement countPs = conn.prepareStatement(countSql)) {
+                for (int i = 0; i < params.size(); i++) {
+                    countPs.setObject(i + 1, params.get(i));
+                }
+                try (ResultSet rs = countPs.executeQuery()) {
+                    totalItems = rs.next() ? rs.getLong(1) : 0L;
                 }
             }
-            return list;
+
+            try (PreparedStatement ps = conn.prepareStatement(dataSql)) {
+                int idx = 1;
+                for (Object param : params) {
+                    ps.setObject(idx++, param);
+                }
+                ps.setInt(idx++, safePageSize);
+                ps.setInt(idx, offset);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        list.add(extractProduct(rs));
+                    }
+                }
+            }
+
+            int totalPages = (int) Math.max(1, Math.ceil((double) totalItems / safePageSize));
+            return new PagedResult<>(list, safePage, safePageSize, totalItems, totalPages);
         } catch (SQLException e) {
-            log.error("Failed to filter products", e);
-            throw new DataAccessException("Failed to filter products", e);
+            log.error("Failed to browse products", e);
+            throw new DataAccessException("Failed to browse products", e);
         }
     }
 
@@ -195,11 +289,19 @@ public class ProductDAOImpl implements ProductDAO {
         Product p = new Product();
         p.setProductId(rs.getInt("product_id"));
         p.setName(rs.getString("name"));
+        p.setSlug(rs.getString("slug"));
         p.setDescription(rs.getString("description"));
         p.setPrice(rs.getDouble("price"));
         p.setCategoryId(rs.getInt("category_id"));
         p.setCategoryName(rs.getString("category_name"));
+        p.setCategorySlug(rs.getString("category_slug"));
         p.setImageUrl(rs.getString("image_url"));
+        p.setFeatured(rs.getBoolean("featured"));
+        p.setActive(rs.getBoolean("active"));
+        p.setAvgRating(rs.getDouble("avg_rating"));
+        p.setReviewCount(rs.getInt("review_count"));
+        p.setTotalSold(rs.getInt("total_sold"));
+        p.setTotalStock(rs.getInt("total_stock"));
         p.setCreatedAt(rs.getTimestamp("created_at"));
         return p;
     }

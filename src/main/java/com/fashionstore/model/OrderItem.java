@@ -5,9 +5,12 @@ public class OrderItem {
     private int orderItemId;
     private int orderId;
     private int productId;
+    private Integer variantId;
     private int quantity;
     private double price;
     private String productName;
+    private String sizeName;
+    private String colorName;
 
     public OrderItem() {
     }
@@ -36,6 +39,14 @@ public class OrderItem {
         this.productId = productId;
     }
 
+    public Integer getVariantId() {
+        return variantId;
+    }
+
+    public void setVariantId(Integer variantId) {
+        this.variantId = variantId;
+    }
+
     public int getQuantity() {
         return quantity;
     }
@@ -58,5 +69,21 @@ public class OrderItem {
 
     public void setProductName(String productName) {
         this.productName = productName;
+    }
+
+    public String getSizeName() {
+        return sizeName;
+    }
+
+    public void setSizeName(String sizeName) {
+        this.sizeName = sizeName;
+    }
+
+    public String getColorName() {
+        return colorName;
+    }
+
+    public void setColorName(String colorName) {
+        this.colorName = colorName;
     }
 }

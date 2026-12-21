@@ -7,12 +7,13 @@ import com.fashionstore.exception.NotFoundException;
 import com.fashionstore.exception.ValidationException;
 import com.fashionstore.model.Cart;
 import com.fashionstore.model.Product;
+import com.fashionstore.model.ProductVariant;
 
 import java.util.List;
 import java.util.Objects;
 
 /**
- * Business logic for shopping cart management.
+ * Business logic for variant-aware shopping cart management.
  */
 public class CartService {
 
@@ -39,27 +40,52 @@ public class CartService {
     }
 
     public void addToCart(int userId, int productId, int quantity) {
+        addVariantToCart(userId, productId, null, quantity);
+    }
+
+    public void addVariantToCart(int userId, Integer productId, Integer variantId, int quantity) {
         if (quantity <= 0 || quantity > MAX_LINE_QUANTITY) {
             throw new ValidationException("Quantity must be between 1 and " + MAX_LINE_QUANTITY);
         }
-        Product product = productDAO.getProductById(productId);
-        if (product == null) {
-            throw new NotFoundException("Product not found");
+
+        ProductVariant variant;
+        if (variantId != null && variantId > 0) {
+            variant = inventoryService.getVariantById(variantId);
+            if (variant == null) {
+                throw new NotFoundException("Selected product variant was not found");
+            }
+        } else if (productId != null && productId > 0) {
+            Product product = productDAO.getProductById(productId);
+            if (product == null) {
+                throw new NotFoundException("Product not found");
+            }
+            variant = inventoryService.getDefaultAvailableVariant(productId);
+            if (variant == null) {
+                throw new ConflictException(product.getName() + " is currently out of stock");
+            }
+        } else {
+            throw new ValidationException("Product or variant selection is required");
         }
 
-        Cart existing = cartDAO.getCartItem(userId, productId);
+        Product product = productDAO.getProductById(variant.getProductId());
+        if (product == null || !product.isActive()) {
+            throw new NotFoundException("Product is no longer available");
+        }
+
+        Cart existing = cartDAO.getCartItemByVariant(userId, variant.getVariantId());
         int targetQuantity = existing != null ? existing.getQuantity() + quantity : quantity;
         if (targetQuantity > MAX_LINE_QUANTITY) {
-            throw new ValidationException("Cannot hold more than " + MAX_LINE_QUANTITY + " units of one item");
+            throw new ValidationException("Cannot hold more than " + MAX_LINE_QUANTITY + " units of one variant");
         }
-        if (!inventoryService.hasAvailableStock(productId, targetQuantity)) {
-            throw new ConflictException("Requested quantity exceeds available stock for " + product.getName());
+        if (variant.getStockQuantity() < targetQuantity) {
+            throw new ConflictException("Only " + variant.getStockQuantity() + " unit(s) available for "
+                    + product.getName() + " (" + variant.getSizeName() + " / " + variant.getColorName() + ")");
         }
 
         if (existing != null) {
             cartDAO.updateCartQuantity(existing.getCartId(), targetQuantity);
         } else {
-            cartDAO.addToCart(userId, productId, quantity);
+            cartDAO.addVariantToCart(userId, variant.getProductId(), variant.getVariantId(), quantity);
         }
     }
 
@@ -77,8 +103,10 @@ public class CartService {
                 .findFirst()
                 .orElseThrow(() -> new NotFoundException("Cart item not found"));
 
-        if (!inventoryService.hasAvailableStock(target.getProductId(), quantity)) {
-            throw new ConflictException("Insufficient stock for " + target.getProductName());
+        ProductVariant variant = inventoryService.getVariantById(target.getVariantId());
+        if (variant == null || variant.getStockQuantity() < quantity) {
+            int available = variant != null ? variant.getStockQuantity() : 0;
+            throw new ConflictException("Only " + available + " unit(s) left in stock for " + target.getProductName());
         }
         cartDAO.updateCartQuantity(cartId, quantity);
     }

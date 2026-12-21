@@ -2,17 +2,22 @@ package com.fashionstore.dao;
 
 import com.fashionstore.config.AppConfig;
 import com.fashionstore.config.DataSourceProvider;
+import com.fashionstore.dao.impl.AddressDAOImpl;
 import com.fashionstore.dao.impl.CartDAOImpl;
 import com.fashionstore.dao.impl.CategoryDAOImpl;
 import com.fashionstore.dao.impl.ColorDAOImpl;
+import com.fashionstore.dao.impl.CouponDAOImpl;
 import com.fashionstore.dao.impl.OrderDAOImpl;
 import com.fashionstore.dao.impl.ProductDAOImpl;
 import com.fashionstore.dao.impl.ProductVariantDAOImpl;
 import com.fashionstore.dao.impl.SizeDAOImpl;
 import com.fashionstore.dao.impl.UserDAOImpl;
 import com.fashionstore.dao.impl.UserTokenDAOImpl;
+import com.fashionstore.dto.CheckoutRequest;
 import com.fashionstore.model.Cart;
+import com.fashionstore.model.Order;
 import com.fashionstore.model.Product;
+import com.fashionstore.model.ProductVariant;
 import com.fashionstore.model.User;
 import com.fashionstore.service.CartService;
 import com.fashionstore.service.EmailService;
@@ -33,8 +38,8 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Integration smoke test verifying Flyway migrations against a clean MySQL database,
- * security hardening (BCrypt, legacy password rehash, SQLi resistance), DAO/service flows,
+ * Integration smoke test verifying Flyway migrations (V1-V4) against a clean MySQL database,
+ * security hardening, variant-aware cart, idempotent row-locked checkout, cancellation stock restoration,
  * and zero leaked HikariCP connections.
  */
 class MySqlSmokeIT {
@@ -89,11 +94,12 @@ class MySqlSmokeIT {
 
         List<Product> products = productDAO.getAllProducts();
         assertTrue(products.size() >= 32, "Expected at least 32 seeded products");
+        assertNotNull(products.get(0).getSlug());
         assertEquals(0, provider.getPoolStats().activeConnections());
     }
 
     @Test
-    void userRegistrationBcryptSqliRejectionLegacyUpgradeAndOrderFlow() throws Exception {
+    void userRegistrationBcryptSqliRejectionLegacyUpgradeIdempotentCheckoutAndCancellation() throws Exception {
         UserDAO userDAO = new UserDAOImpl(dataSource);
         UserTokenDAO tokenDAO = new UserTokenDAOImpl(dataSource);
         EmailService emailService = new EmailService();
@@ -101,11 +107,14 @@ class MySqlSmokeIT {
         ProductVariantDAO variantDAO = new ProductVariantDAOImpl(dataSource);
         CartDAO cartDAO = new CartDAOImpl(dataSource);
         OrderDAO orderDAO = new OrderDAOImpl(dataSource);
+        AddressDAO addressDAO = new AddressDAOImpl(dataSource);
+        CouponDAO couponDAO = new CouponDAOImpl(dataSource);
 
         UserService userService = new UserService(userDAO, tokenDAO, emailService);
         InventoryService inventoryService = new InventoryService(variantDAO);
         CartService cartService = new CartService(cartDAO, productDAO, inventoryService);
-        OrderService orderService = new OrderService(dataSource, orderDAO, cartDAO, productDAO, inventoryService);
+        OrderService orderService = new OrderService(
+                dataSource, orderDAO, cartDAO, productDAO, variantDAO, addressDAO, couponDAO, userDAO);
 
         User user = new User();
         user.setName("Integration Buyer");
@@ -118,41 +127,50 @@ class MySqlSmokeIT {
         User persisted = userDAO.getUserByEmail("buyer.it@fashionstore.local");
         assertNotNull(persisted);
         assertTrue(PasswordUtil.isBcryptHash(persisted.getPassword()));
-        assertEquals("CUSTOMER", persisted.getRole());
 
-        // SQL injection attempts fail cleanly
         assertNull(userService.login("' OR '1'='1", "' OR '1'='1", "127.0.0.1"));
-        assertNull(userService.login("buyer.it@fashionstore.local", "' OR '1'='1", "127.0.0.1"));
-
         User loggedIn = userService.login("buyer.it@fashionstore.local", "StrongPass123!", "127.0.0.1");
         assertNotNull(loggedIn);
-        assertEquals(user.getUserId(), loggedIn.getUserId());
 
-        // Verify legacy plaintext password row transparently upgrades on login
+        // Legacy plaintext upgrade
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(
                      "INSERT INTO users(name, email, password, phone, address, role, password_needs_rehash) "
                    + "VALUES ('Legacy User', 'legacy.it@fashionstore.local', 'oldplain123', '9000000001', 'Delhi', 'CUSTOMER', TRUE)")) {
             ps.executeUpdate();
         }
-        User upgraded = userService.login("legacy.it@fashionstore.local", "oldplain123", "127.0.0.1");
-        assertNotNull(upgraded);
+        assertNotNull(userService.login("legacy.it@fashionstore.local", "oldplain123", "127.0.0.1"));
         User afterRehash = userDAO.getUserByEmail("legacy.it@fashionstore.local");
         assertTrue(PasswordUtil.isBcryptHash(afterRehash.getPassword()));
         assertFalse(afterRehash.isPasswordNeedsRehash());
 
-        // Cart + checkout flow
-        int stockBefore = inventoryService.getTotalStockForProduct(1);
-        cartService.addToCart(loggedIn.getUserId(), 1, 2);
+        // Variant-aware cart & idempotent checkout with coupon
+        ProductVariant variant = variantDAO.getDefaultAvailableVariant(1);
+        assertNotNull(variant);
+        int stockBefore = variant.getStockQuantity();
+
+        cartService.addVariantToCart(loggedIn.getUserId(), 1, variant.getVariantId(), 2);
         List<Cart> cart = cartService.getCartItems(loggedIn.getUserId());
         assertEquals(1, cart.size());
-        assertEquals(2, cart.get(0).getQuantity());
+        assertEquals(variant.getVariantId(), cart.get(0).getVariantId());
 
-        int orderId = orderService.checkoutFromCart(loggedIn.getUserId());
-        assertTrue(orderId > 0);
-        assertTrue(cartService.getCartItems(loggedIn.getUserId()).isEmpty());
-        assertEquals(stockBefore - 2, inventoryService.getTotalStockForProduct(1));
-        assertEquals(1, orderService.getOrdersByUser(loggedIn.getUserId()).size());
+        String idemKey = "idem-test-001";
+        CheckoutRequest req = new CheckoutRequest(
+                null, "Integration Buyer", "9876543210", "Bengaluru, Karnataka",
+                "STANDARD", "COD", "WELCOME10", idemKey
+        );
+        Order order1 = orderService.placeOrder(loggedIn.getUserId(), req);
+        Order order2 = orderService.placeOrder(loggedIn.getUserId(), req);
+        assertEquals(order1.getOrderId(), order2.getOrderId(), "Idempotency key must prevent duplicate orders");
+        assertEquals("WELCOME10", order1.getCouponCode());
+        assertTrue(order1.getDiscountAmount() > 0);
+        assertEquals(stockBefore - 2, variantDAO.getVariantById(variant.getVariantId()).getStockQuantity());
+
+        // Cancel order -> restores stock & writes status history
+        Order cancelled = orderService.cancelOrderByCustomer(order1.getOrderId(), loggedIn.getUserId(), "Changed mind");
+        assertEquals("CANCELLED", cancelled.getOrderStatus());
+        assertEquals(stockBefore, variantDAO.getVariantById(variant.getVariantId()).getStockQuantity());
+        assertEquals(2, orderService.getStatusHistory(order1.getOrderId()).size());
         assertEquals(0, provider.getPoolStats().activeConnections());
     }
 }

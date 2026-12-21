@@ -13,13 +13,13 @@
     <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/navbar.css" />
     <style>
         .success-page { min-height: 80vh; display: flex; align-items: center; justify-content: center; background: var(--bg-cream); padding: 40px 20px; }
-        .success-card { background: #fff; padding: 56px 44px; border-radius: 20px; text-align: center; max-width: 520px; width: 100%; box-shadow: var(--shadow-md); }
+        .success-card { background: #fff; padding: 56px 44px; border-radius: 20px; text-align: center; max-width: 540px; width: 100%; box-shadow: var(--shadow-md); }
         .success-icon { font-size: 64px; margin-bottom: 18px; }
         .success-card h1 { font-size: 36px; margin-bottom: 12px; }
         .success-card p { color: #666; margin-bottom: 28px; font-size: 16px; }
     </style>
 </head>
-<body>
+<body data-ctx="${fn:escapeXml(pageContext.request.contextPath)}" data-auth="${not empty sessionScope.user}">
 
 <jsp:include page="/WEB-INF/views/partials/navbar.jsp" />
 
@@ -33,7 +33,17 @@
                 Your order reference is <strong>#<c:out value="${sessionScope.lastOrderId}" /></strong>.
             </c:if>
         </p>
-        <a href="${pageContext.request.contextPath}/products" class="btn btn-gold">Continue Shopping</a>
+        <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
+            <c:if test="${not empty sessionScope.lastOrderId}">
+                <a href="${pageContext.request.contextPath}/orders/${sessionScope.lastOrderId}" class="btn btn-gold">
+                    Track Order
+                </a>
+                <a href="${pageContext.request.contextPath}/orders/${sessionScope.lastOrderId}/invoice" class="btn btn-outline">
+                    Download Invoice PDF
+                </a>
+            </c:if>
+            <a href="${pageContext.request.contextPath}/products" class="btn btn-dark">Continue Shopping</a>
+        </div>
     </div>
 </section>
 

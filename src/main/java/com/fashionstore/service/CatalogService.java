@@ -4,10 +4,13 @@ import com.fashionstore.dao.CategoryDAO;
 import com.fashionstore.dao.ColorDAO;
 import com.fashionstore.dao.ProductDAO;
 import com.fashionstore.dao.SizeDAO;
+import com.fashionstore.dto.PagedResult;
 import com.fashionstore.model.Category;
 import com.fashionstore.model.Color;
 import com.fashionstore.model.Product;
+import com.fashionstore.model.ProductImage;
 import com.fashionstore.model.Size;
+import com.fashionstore.util.ValidationUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -15,7 +18,7 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Business logic for catalog browsing, search, category/size/color filtering, and featured products.
+ * Business logic for catalog browsing, pagination, sorting, multi-filter search, and product detail views.
  */
 public class CatalogService {
 
@@ -45,6 +48,14 @@ public class CatalogService {
         return productDAO.getProductById(productId);
     }
 
+    public List<ProductImage> getProductImages(int productId) {
+        return productDAO.getProductImages(productId);
+    }
+
+    public List<Product> getRelatedProducts(int productId, int categoryId, int limit) {
+        return productDAO.getRelatedProducts(productId, categoryId, limit);
+    }
+
     public List<Category> getAllCategories() {
         return categoryDAO.getAllCategories();
     }
@@ -59,6 +70,13 @@ public class CatalogService {
 
     public List<Product> browseProducts(String keyword, String categoryName, String categoryIdParam,
                                         String size, String color, String minPriceParam, String maxPriceParam) {
+        return browseCatalog(keyword, categoryName, categoryIdParam, size, color,
+                minPriceParam, maxPriceParam, false, "default", 1, 200).items();
+    }
+
+    public PagedResult<Product> browseCatalog(String keyword, String categoryName, String categoryIdParam,
+                                              String size, String color, String minPriceParam, String maxPriceParam,
+                                              boolean inStockOnly, String sortBy, int page, int pageSize) {
         Integer categoryId = parsePositiveInt(categoryIdParam);
         if (categoryId == null && categoryName != null && !categoryName.isBlank()) {
             categoryId = categoryDAO.getCategoryByName(categoryName.trim())
@@ -68,16 +86,16 @@ public class CatalogService {
 
         Double minPrice = parseNonNegativeDouble(minPriceParam);
         Double maxPrice = parseNonNegativeDouble(maxPriceParam);
+        ValidationUtil.validatePriceBounds(minPrice, maxPrice);
 
         String cleanKeyword = trimToNull(keyword);
         String cleanSize = trimToNull(size);
         String cleanColor = trimToNull(color);
 
-        if (cleanKeyword == null && categoryId == null && cleanSize == null
-                && cleanColor == null && minPrice == null && maxPrice == null) {
-            return productDAO.getAllProducts();
-        }
-        return productDAO.filterProducts(cleanKeyword, categoryId, cleanSize, cleanColor, minPrice, maxPrice);
+        return productDAO.browseProducts(
+                cleanKeyword, categoryId, cleanSize, cleanColor,
+                minPrice, maxPrice, inStockOnly, sortBy, page, pageSize
+        );
     }
 
     private static Integer parsePositiveInt(String raw) {

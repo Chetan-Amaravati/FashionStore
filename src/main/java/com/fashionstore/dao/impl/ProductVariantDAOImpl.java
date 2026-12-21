@@ -12,15 +12,19 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 public class ProductVariantDAOImpl implements ProductVariantDAO {
 
     private static final Logger log = LoggerFactory.getLogger(ProductVariantDAOImpl.class);
     private static final String BASE_SELECT =
             "SELECT pv.variant_id, pv.product_id, pv.size_id, pv.color_id, pv.stock_quantity, "
-          + "s.size_name, c.color_name "
+          + "s.size_name, c.color_name, c.hex_code "
           + "FROM product_variants pv "
           + "JOIN sizes s ON pv.size_id = s.size_id "
           + "JOIN colors c ON pv.color_id = c.color_id ";
@@ -138,6 +142,46 @@ public class ProductVariantDAOImpl implements ProductVariantDAO {
     }
 
     @Override
+    public boolean restoreStockInTransaction(Connection conn, int variantId, int quantity) {
+        String sql = "UPDATE product_variants SET stock_quantity = stock_quantity + ? WHERE variant_id = ?";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, quantity);
+            ps.setInt(2, variantId);
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            log.error("Failed to restore stock in transaction for variantId={}", variantId, e);
+            throw new DataAccessException("Failed to restore stock", e);
+        }
+    }
+
+    @Override
+    public Map<Integer, ProductVariant> lockVariantsForUpdate(Connection conn, List<Integer> variantIds) {
+        if (variantIds == null || variantIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        List<Integer> sortedUniqueIds = variantIds.stream().distinct().sorted().toList();
+        String placeholders = sortedUniqueIds.stream().map(id -> "?").collect(Collectors.joining(","));
+        String sql = BASE_SELECT + "WHERE pv.variant_id IN (" + placeholders + ") ORDER BY pv.variant_id ASC FOR UPDATE";
+
+        Map<Integer, ProductVariant> locked = new LinkedHashMap<>();
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            for (int i = 0; i < sortedUniqueIds.size(); i++) {
+                ps.setInt(i + 1, sortedUniqueIds.get(i));
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    ProductVariant v = extractVariant(rs);
+                    locked.put(v.getVariantId(), v);
+                }
+            }
+            return locked;
+        } catch (SQLException e) {
+            log.error("Failed to lock product variants for update", e);
+            throw new DataAccessException("Failed to lock inventory variants", e);
+        }
+    }
+
+    @Override
     public int getTotalStockForProduct(int productId) {
         String sql = "SELECT COALESCE(SUM(stock_quantity), 0) AS total_stock FROM product_variants WHERE product_id = ?";
         try (Connection conn = dataSource.getConnection();
@@ -199,6 +243,7 @@ public class ProductVariantDAOImpl implements ProductVariantDAO {
         v.setStockQuantity(rs.getInt("stock_quantity"));
         v.setSizeName(rs.getString("size_name"));
         v.setColorName(rs.getString("color_name"));
+        v.setColorHex(rs.getString("hex_code"));
         return v;
     }
 }

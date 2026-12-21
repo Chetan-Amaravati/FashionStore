@@ -57,8 +57,12 @@
         <url-pattern>/wishlist/*</url-pattern>
         <url-pattern>/profile</url-pattern>
         <url-pattern>/profile/*</url-pattern>
+        <url-pattern>/reviews</url-pattern>
+        <url-pattern>/addresses</url-pattern>
         <url-pattern>/api/user/*</url-pattern>
         <url-pattern>/api/cart/*</url-pattern>
+        <url-pattern>/api/wishlist/*</url-pattern>
+        <url-pattern>/api/payments/*</url-pattern>
         <url-pattern>/api/notifications/*</url-pattern>
     </filter-mapping>
 

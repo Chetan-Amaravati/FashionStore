@@ -28,15 +28,11 @@ public class OrderServlet extends HttpServlet {
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        processOrderAction(request, response);
+        response.sendRedirect(request.getContextPath() + "/checkout");
     }
 
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        processOrderAction(request, response);
-    }
-
-    private void processOrderAction(HttpServletRequest request, HttpServletResponse response) throws IOException {
         HttpSession session = request.getSession(false);
         User user = (User) session.getAttribute("user");
 
@@ -48,6 +44,7 @@ public class OrderServlet extends HttpServlet {
 
         try {
             int orderId = orderService.checkoutFromCart(user.getUserId());
+            session.setAttribute("cartCount", 0);
             session.setAttribute("lastOrderId", orderId);
             response.sendRedirect(request.getContextPath() + "/order-success");
         } catch (ValidationException | ConflictException ex) {

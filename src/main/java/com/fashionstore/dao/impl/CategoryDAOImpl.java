@@ -27,13 +27,13 @@ public class CategoryDAOImpl implements CategoryDAO {
 
     @Override
     public List<Category> getAllCategories() {
-        String sql = "SELECT category_id, category_name FROM categories ORDER BY category_id ASC";
+        String sql = "SELECT category_id, category_name, slug FROM categories ORDER BY category_id ASC";
         List<Category> categories = new ArrayList<>();
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
-                categories.add(new Category(rs.getInt("category_id"), rs.getString("category_name")));
+                categories.add(extract(rs));
             }
             return categories;
         } catch (SQLException e) {
@@ -44,15 +44,12 @@ public class CategoryDAOImpl implements CategoryDAO {
 
     @Override
     public Optional<Category> getCategoryById(int categoryId) {
-        String sql = "SELECT category_id, category_name FROM categories WHERE category_id = ?";
+        String sql = "SELECT category_id, category_name, slug FROM categories WHERE category_id = ?";
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, categoryId);
             try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    return Optional.of(new Category(rs.getInt("category_id"), rs.getString("category_name")));
-                }
-                return Optional.empty();
+                return rs.next() ? Optional.of(extract(rs)) : Optional.empty();
             }
         } catch (SQLException e) {
             log.error("Failed to fetch categoryId={}", categoryId, e);
@@ -62,19 +59,26 @@ public class CategoryDAOImpl implements CategoryDAO {
 
     @Override
     public Optional<Category> getCategoryByName(String categoryName) {
-        String sql = "SELECT category_id, category_name FROM categories WHERE LOWER(category_name) = LOWER(?)";
+        String sql = "SELECT category_id, category_name, slug FROM categories "
+                   + "WHERE LOWER(category_name) = LOWER(?) OR LOWER(slug) = LOWER(?)";
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, categoryName);
+            ps.setString(2, categoryName);
             try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    return Optional.of(new Category(rs.getInt("category_id"), rs.getString("category_name")));
-                }
-                return Optional.empty();
+                return rs.next() ? Optional.of(extract(rs)) : Optional.empty();
             }
         } catch (SQLException e) {
             log.error("Failed to fetch categoryName={}", categoryName, e);
             throw new DataAccessException("Failed to load category by name", e);
         }
+    }
+
+    private Category extract(ResultSet rs) throws SQLException {
+        Category c = new Category();
+        c.setCategoryId(rs.getInt("category_id"));
+        c.setCategoryName(rs.getString("category_name"));
+        c.setSlug(rs.getString("slug"));
+        return c;
     }
 }

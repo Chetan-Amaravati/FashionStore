@@ -1,6 +1,9 @@
 package com.fashionstore.dao;
 
+import com.fashionstore.dto.PagedResult;
 import com.fashionstore.model.Product;
+import com.fashionstore.model.ProductImage;
+
 import java.util.List;
 
 public interface ProductDAO {
@@ -12,6 +15,10 @@ public interface ProductDAO {
     Product getProductById(int productId);
 
     List<Product> getProductsByCategory(int categoryId);
+
+    List<Product> getRelatedProducts(int productId, int categoryId, int limit);
+
+    List<ProductImage> getProductImages(int productId);
 
     List<Product> searchProducts(String keyword);
 
@@ -30,6 +37,19 @@ public interface ProductDAO {
             String color,
             Double minPrice,
             Double maxPrice
+    );
+
+    PagedResult<Product> browseProducts(
+            String keyword,
+            Integer categoryId,
+            String size,
+            String color,
+            Double minPrice,
+            Double maxPrice,
+            boolean inStockOnly,
+            String sortBy,
+            int page,
+            int pageSize
     );
 
     boolean productExists(int productId);
