@@ -1,0 +1,17 @@
+target/
+.git/
+.gitignore
+.env
+.env.*
+!.env.example
+uploads/
+logs/
+*.log
+scratch/
+*.war
+*.iml
+.idea/
+.vscode/
+.settings/
+.classpath
+.project
