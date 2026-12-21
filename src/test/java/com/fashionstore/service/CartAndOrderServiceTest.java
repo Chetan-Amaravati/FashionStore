@@ -14,6 +14,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -75,5 +77,30 @@ class CartAndOrderServiceTest {
 
         cartService.addVariantToCart(1, 1, 10, 1);
         verify(cartDAO).updateCartQuantity(55, 3);
+    }
+
+    @Test
+    void updateQuantityRemoveAndClearOperateCleanly() {
+        Cart item = new Cart();
+        item.setCartId(12);
+        item.setUserId(1);
+        item.setVariantId(10);
+        item.setProductName("Oxford Shirt");
+        item.setQuantity(2);
+
+        when(cartDAO.getCartByUser(1)).thenReturn(List.of(item));
+        when(inventoryService.getVariantById(10)).thenReturn(new ProductVariant(10, 1, 2, 1, 6));
+        cartService.updateQuantity(1, 12, 4);
+        verify(cartDAO).updateCartQuantity(12, 4);
+
+        assertThrows(ConflictException.class, () -> cartService.updateQuantity(1, 12, 9));
+
+        when(cartDAO.removeFromCart(1, 12)).thenReturn(true);
+        cartService.updateQuantity(1, 12, 0);
+        verify(cartDAO).removeFromCart(1, 12);
+
+        when(cartDAO.clearCart(1)).thenReturn(true);
+        assertTrue(cartService.clearCart(1));
+        assertEquals(2, cartService.getTotalItemCount(1));
     }
 }

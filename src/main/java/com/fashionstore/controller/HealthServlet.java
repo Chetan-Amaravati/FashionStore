@@ -65,6 +65,13 @@ public class HealthServlet extends HttpServlet {
         pool.put("threadsAwaiting", stats.threadsAwaiting());
         body.put("hikariPool", pool);
 
+        if (registry.getMetricsService() != null) {
+            body.put("uptimeSeconds", registry.getMetricsService().getUptimeSeconds());
+        }
+        if (registry.getCacheService() != null) {
+            body.put("cache", registry.getCacheService().getCacheStatsSummary());
+        }
+
         MAPPER.writeValue(response.getWriter(), body);
     }
 }

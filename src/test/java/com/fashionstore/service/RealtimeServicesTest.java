@@ -134,6 +134,11 @@ class RealtimeServicesTest {
         assertEquals(55L, saved.getMessageId());
         assertTrue(captured.stream().anyMatch(e -> "CHAT_MESSAGE".equals(e.type()) && "chat:10".equals(e.channel())));
         assertTrue(captured.stream().anyMatch(e -> "CHAT_MESSAGE".equals(e.type()) && "admin".equals(e.channel())));
+
+        chatSvc.markRead(10, owner, "sess-a");
+        chatSvc.broadcastTyping(10, owner, "sess-a", true);
+        assertTrue(captured.stream().anyMatch(e -> "CHAT_READ".equals(e.type())));
+        assertTrue(captured.stream().anyMatch(e -> "CHAT_TYPING".equals(e.type())));
     }
 
     @Test

@@ -8,6 +8,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 
 import java.io.IOException;
 
@@ -42,9 +43,15 @@ public class ErrorServlet extends HttpServlet {
         boolean wantsJson = (originalUri != null && originalUri.contains("/api/"))
                 || (accept != null && accept.contains("application/json"));
         if (wantsJson) {
+            String reqId = MDC.get("requestId");
+            if (reqId == null) {
+                Object attr = request.getAttribute("fs.requestId");
+                reqId = attr != null ? attr.toString() : "";
+            }
             response.setContentType("application/json");
             response.setCharacterEncoding("UTF-8");
-            response.getWriter().write("{\"status\":" + code + ",\"error\":\"" + safeTitle(code) + "\"}");
+            response.getWriter().write("{\"status\":" + code + ",\"error\":\"" + safeTitle(code)
+                    + "\",\"requestId\":\"" + reqId + "\"}");
             return;
         }
 

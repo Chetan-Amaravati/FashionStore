@@ -52,6 +52,7 @@ import com.fashionstore.service.EmailService;
 import com.fashionstore.service.FlashSaleService;
 import com.fashionstore.service.InventoryService;
 import com.fashionstore.service.InvoicePdfService;
+import com.fashionstore.service.MetricsService;
 import com.fashionstore.service.NotificationService;
 import com.fashionstore.service.OrderService;
 import com.fashionstore.service.PaymentService;
@@ -97,6 +98,7 @@ public final class ServiceRegistry {
     private final AuditLogService auditLogService;
     private final AdminService adminService;
     private final CacheService cacheService;
+    private final MetricsService metricsService;
 
     public ServiceRegistry(DataSourceProvider dataSourceProvider) {
         this.dataSourceProvider = dataSourceProvider;
@@ -155,6 +157,7 @@ public final class ServiceRegistry {
         this.adminService = new AdminService(
                 productDAO, productVariantDAO, categoryDAO, sizeDAO, colorDAO, couponDAO,
                 userDAO, orderDAO, inventoryService, auditLogService, cacheService);
+        this.metricsService = new MetricsService(dataSourceProvider, realtimeHub);
     }
 
     public static ServiceRegistry from(ServletContext context) {
@@ -255,5 +258,9 @@ public final class ServiceRegistry {
 
     public CacheService getCacheService() {
         return cacheService;
+    }
+
+    public MetricsService getMetricsService() {
+        return metricsService;
     }
 }

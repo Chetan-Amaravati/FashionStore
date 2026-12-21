@@ -162,4 +162,37 @@ class AdminServiceTest {
         assertEquals("DIWALI25", saved.getCode());
         assertEquals("PERCENT", saved.getDiscountType());
     }
+
+    @Test
+    void adminManagesProductsCategoriesSizesColorsAndUsers() {
+        Product existing = new Product(12, "Linen Jacket", "Light", 3200.0, 1, "men.jpg");
+        Category cat = new Category(1, "Men");
+        when(productDAO.getProductById(12)).thenReturn(existing);
+        when(categoryDAO.getCategoryById(1)).thenReturn(Optional.of(cat));
+        when(productDAO.setProductActive(12, false)).thenReturn(true);
+        when(variantDAO.deleteVariant(40)).thenReturn(true);
+        when(categoryDAO.create("Resort", "resort")).thenReturn(new Category(9, "Resort"));
+        when(sizeDAO.create("4XL")).thenReturn(new Size(8, "4XL"));
+        when(colorDAO.create("Moss", "#4A5D23")).thenReturn(new Color(9, "Moss", "#4A5D23"));
+        when(couponDAO.setActive(4, false)).thenReturn(true);
+        when(couponDAO.delete(4)).thenReturn(true);
+
+        User customer = new User();
+        customer.setUserId(8);
+        customer.setEmail("c@example.com");
+        customer.setRole("CUSTOMER");
+        when(userDAO.getUserById(8)).thenReturn(customer);
+
+        adminService.updateProduct(admin, 12, "Updated Jacket", "Refreshed", 3500.0, 1, "men.jpg", true, true, "127.0.0.1");
+        adminService.setProductActive(admin, 12, false, "127.0.0.1");
+        adminService.deleteVariant(admin, 40, "127.0.0.1");
+        assertEquals("Resort", adminService.createCategory(admin, "Resort", "127.0.0.1").getCategoryName());
+        assertEquals("4XL", adminService.createSize(admin, "4xl", "127.0.0.1").getSizeName());
+        assertEquals("#4A5D23", adminService.createColor(admin, "Moss", "#4a5d23", "127.0.0.1").getHexCode());
+        adminService.toggleCoupon(admin, 4, false, "127.0.0.1");
+        adminService.deleteCoupon(admin, 4, "127.0.0.1");
+        adminService.updateUserAccess(admin, 8, "ADMIN", true, "127.0.0.1");
+
+        verify(userDAO).updateRoleAndStatus(8, "ADMIN", true);
+    }
 }
