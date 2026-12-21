@@ -40,11 +40,11 @@ jobs:
           distribution: 'temurin'
           cache: 'maven'
 
-      - name: Wait for MySQL service health
+      - name: Wait for MySQL service port
         run: |
           for i in $(seq 1 30); do
-            if mysqladmin ping -h 127.0.0.1 -u root -proot --silent; then
-              echo "MySQL ready"
+            if bash -c '</dev/tcp/127.0.0.1/3306' 2>/dev/null; then
+              echo "MySQL TCP port 3306 ready"
               break
             fi
             sleep 2
@@ -97,7 +97,11 @@ jobs:
             ghcr.io/${{ steps.repo.outputs.name }}:${{ github.sha }}
 
       - name: Trigger Render Deploy Hook (if configured)
-        if: secrets.RENDER_DEPLOY_HOOK_URL != ''
         env:
           DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
-        run: curl -fsS -X POST "$DEPLOY_HOOK"
+        run: |
+          if [ -n "${DEPLOY_HOOK:-}" ]; then
+            curl -fsS -X POST "$DEPLOY_HOOK"
+          else
+            echo "RENDER_DEPLOY_HOOK_URL secret not set; skipping deploy trigger."
+          fi
