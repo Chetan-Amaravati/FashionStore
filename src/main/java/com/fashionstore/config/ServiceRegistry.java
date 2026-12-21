@@ -44,6 +44,7 @@ import com.fashionstore.service.AddressService;
 import com.fashionstore.service.AdminService;
 import com.fashionstore.service.AuditLogService;
 import com.fashionstore.service.BackInStockService;
+import com.fashionstore.service.CacheService;
 import com.fashionstore.service.CartService;
 import com.fashionstore.service.CatalogService;
 import com.fashionstore.service.ChatService;
@@ -95,6 +96,7 @@ public final class ServiceRegistry {
     private final SearchSuggestService searchSuggestService;
     private final AuditLogService auditLogService;
     private final AdminService adminService;
+    private final CacheService cacheService;
 
     public ServiceRegistry(DataSourceProvider dataSourceProvider) {
         this.dataSourceProvider = dataSourceProvider;
@@ -125,12 +127,13 @@ public final class ServiceRegistry {
         AdminAuditLogDAO adminAuditLogDAO = new AdminAuditLogDAOImpl(dataSource);
         assert orderItemDAO != null;
 
+        this.cacheService = new CacheService();
         this.emailService = new EmailService();
         this.notificationService = new NotificationService(notificationDAO, realtimeEventService);
         this.backInStockService = new BackInStockService(
                 backInStockDAO, productVariantDAO, productDAO, notificationService, emailService);
         this.userService = new UserService(userDAO, userTokenDAO, emailService);
-        this.catalogService = new CatalogService(productDAO, categoryDAO, sizeDAO, colorDAO);
+        this.catalogService = new CatalogService(productDAO, categoryDAO, sizeDAO, colorDAO, cacheService);
         this.inventoryService = new InventoryService(
                 productVariantDAO, cartDAO, backInStockService, realtimeEventService);
         this.cartService = new CartService(cartDAO, productDAO, inventoryService, realtimeEventService);
@@ -140,7 +143,7 @@ public final class ServiceRegistry {
                 notificationService, backInStockService, realtimeEventService);
         this.addressService = new AddressService(addressDAO);
         this.wishlistService = new WishlistService(wishlistDAO, productDAO);
-        this.reviewService = new ReviewService(reviewDAO, orderDAO);
+        this.reviewService = new ReviewService(reviewDAO, orderDAO, cacheService);
         this.recentlyViewedService = new RecentlyViewedService(recentlyViewedDAO);
         this.invoicePdfService = new InvoicePdfService();
         this.paymentService = new PaymentService(dataSource, orderDAO, notificationService, realtimeEventService);
@@ -151,7 +154,7 @@ public final class ServiceRegistry {
         this.auditLogService = new AuditLogService(adminAuditLogDAO);
         this.adminService = new AdminService(
                 productDAO, productVariantDAO, categoryDAO, sizeDAO, colorDAO, couponDAO,
-                userDAO, orderDAO, inventoryService, auditLogService);
+                userDAO, orderDAO, inventoryService, auditLogService, cacheService);
     }
 
     public static ServiceRegistry from(ServletContext context) {
@@ -248,5 +251,9 @@ public final class ServiceRegistry {
 
     public AdminService getAdminService() {
         return adminService;
+    }
+
+    public CacheService getCacheService() {
+        return cacheService;
     }
 }

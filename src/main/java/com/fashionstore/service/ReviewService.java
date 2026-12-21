@@ -18,10 +18,16 @@ public class ReviewService {
 
     private final ReviewDAO reviewDAO;
     private final OrderDAO orderDAO;
+    private final CacheService cacheService;
 
     public ReviewService(ReviewDAO reviewDAO, OrderDAO orderDAO) {
+        this(reviewDAO, orderDAO, null);
+    }
+
+    public ReviewService(ReviewDAO reviewDAO, OrderDAO orderDAO, CacheService cacheService) {
         this.reviewDAO = Objects.requireNonNull(reviewDAO, "reviewDAO must not be null");
         this.orderDAO = Objects.requireNonNull(orderDAO, "orderDAO must not be null");
+        this.cacheService = cacheService;
     }
 
     public List<ProductReview> getReviews(int productId) {
@@ -62,5 +68,8 @@ public class ReviewService {
         review.setVerifiedPurchase(true);
 
         reviewDAO.addReviewAndRefreshProductStats(review);
+        if (cacheService != null) {
+            cacheService.invalidateProduct(productId);
+        }
     }
 }

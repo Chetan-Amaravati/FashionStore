@@ -29,6 +29,16 @@
     </filter-mapping>
 
     <filter>
+        <filter-name>CompressionCacheFilter</filter-name>
+        <filter-class>com.fashionstore.filter.CompressionCacheFilter</filter-class>
+        <async-supported>true</async-supported>
+    </filter>
+    <filter-mapping>
+        <filter-name>CompressionCacheFilter</filter-name>
+        <url-pattern>/*</url-pattern>
+    </filter-mapping>
+
+    <filter>
         <filter-name>CsrfFilter</filter-name>
         <filter-class>com.fashionstore.filter.CsrfFilter</filter-class>
         <async-supported>true</async-supported>

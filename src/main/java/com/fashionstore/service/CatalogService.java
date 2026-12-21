@@ -28,12 +28,22 @@ public class CatalogService {
     private final CategoryDAO categoryDAO;
     private final SizeDAO sizeDAO;
     private final ColorDAO colorDAO;
+    private final CacheService cacheService;
 
     public CatalogService(ProductDAO productDAO, CategoryDAO categoryDAO, SizeDAO sizeDAO, ColorDAO colorDAO) {
+        this(productDAO, categoryDAO, sizeDAO, colorDAO, null);
+    }
+
+    public CatalogService(ProductDAO productDAO,
+                          CategoryDAO categoryDAO,
+                          SizeDAO sizeDAO,
+                          ColorDAO colorDAO,
+                          CacheService cacheService) {
         this.productDAO = Objects.requireNonNull(productDAO, "productDAO must not be null");
         this.categoryDAO = Objects.requireNonNull(categoryDAO, "categoryDAO must not be null");
         this.sizeDAO = Objects.requireNonNull(sizeDAO, "sizeDAO must not be null");
         this.colorDAO = Objects.requireNonNull(colorDAO, "colorDAO must not be null");
+        this.cacheService = cacheService;
     }
 
     public List<Product> getAllProducts() {
@@ -41,11 +51,15 @@ public class CatalogService {
     }
 
     public List<Product> getFeaturedProducts(int limit) {
-        return productDAO.getFeaturedProducts(limit);
+        return cacheService != null
+                ? cacheService.getOrLoadFeatured(limit, () -> productDAO.getFeaturedProducts(limit))
+                : productDAO.getFeaturedProducts(limit);
     }
 
     public Product getProductById(int productId) {
-        return productDAO.getProductById(productId);
+        return cacheService != null
+                ? cacheService.getOrLoadProduct(productId, () -> productDAO.getProductById(productId))
+                : productDAO.getProductById(productId);
     }
 
     public List<ProductImage> getProductImages(int productId) {
@@ -57,15 +71,21 @@ public class CatalogService {
     }
 
     public List<Category> getAllCategories() {
-        return categoryDAO.getAllCategories();
+        return cacheService != null
+                ? cacheService.getOrLoadCategories(categoryDAO::getAllCategories)
+                : categoryDAO.getAllCategories();
     }
 
     public List<Size> getAllSizes() {
-        return sizeDAO.getAllSizes();
+        return cacheService != null
+                ? cacheService.getOrLoadSizes(sizeDAO::getAllSizes)
+                : sizeDAO.getAllSizes();
     }
 
     public List<Color> getAllColors() {
-        return colorDAO.getAllColors();
+        return cacheService != null
+                ? cacheService.getOrLoadColors(colorDAO::getAllColors)
+                : colorDAO.getAllColors();
     }
 
     public List<Product> browseProducts(String keyword, String categoryName, String categoryIdParam,

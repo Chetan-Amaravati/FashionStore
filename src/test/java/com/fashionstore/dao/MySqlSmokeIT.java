@@ -283,6 +283,20 @@ class MySqlSmokeIT {
         assertTrue(ordersCsv.startsWith("Order ID,"));
 
         assertFalse(reg.getAuditLogService().getRecent("PRODUCT", 20).isEmpty());
+
+        // Phase 6: verify EXPLAIN uses indexes & Caffeine cache populates/invalidates cleanly
+        try (Connection c = dataSource.getConnection();
+             PreparedStatement ps = c.prepareStatement(
+                     "EXPLAIN SELECT p.product_id FROM products p WHERE p.active = TRUE ORDER BY p.featured DESC, p.product_id ASC LIMIT 8");
+             var rs = ps.executeQuery()) {
+            assertTrue(rs.next());
+            String usedKey = rs.getString("key");
+            assertNotNull(usedKey, "EXPLAIN on featured catalog query must select an index");
+        }
+        assertFalse(reg.getCatalogService().getFeaturedProducts(8).isEmpty());
+        assertFalse(reg.getCatalogService().getFeaturedProducts(8).isEmpty());
+        assertFalse(reg.getCacheService().getCacheStatsSummary().isEmpty());
+
         assertEquals(0, provider.getPoolStats().activeConnections());
     }
 }

@@ -2,6 +2,8 @@
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
 
+<a href="#main-content" class="skip-link">Skip to main content</a>
+
 <span id="fs-realtime-meta" hidden
       data-ctx="${fn:escapeXml(pageContext.request.contextPath)}"
       data-auth="${not empty sessionScope.user}"
@@ -54,6 +56,13 @@
 
         <span id="rt-status-indicator" class="rt-status-pill" title="Real-time connection status">Live</span>
 
+        <button type="button"
+                id="theme-toggle-btn"
+                class="theme-toggle-btn"
+                aria-label="Toggle dark mode"
+                aria-pressed="false"
+                title="Switch to dark mode">🌙</button>
+
         <c:if test="${not empty sessionScope.user}">
             <div class="notif-wrapper">
                 <button type="button"
@@ -105,8 +114,8 @@
     <a id="flash-sale-link" class="flash-sale-link" href="${pageContext.request.contextPath}/products">Shop Drop →</a>
 </div>
 
-<script src="${pageContext.request.contextPath}/assets/js/store.js" defer></script>
-<script src="${pageContext.request.contextPath}/assets/js/realtime.js" defer></script>
+<script src="${pageContext.request.contextPath}/assets/js/store.js?v=${fn:escapeXml(applicationScope.assetVersion)}" defer></script>
+<script src="${pageContext.request.contextPath}/assets/js/realtime.js?v=${fn:escapeXml(applicationScope.assetVersion)}" defer></script>
 
 <c:if test="${empty sessionScope.user or not sessionScope.user.admin}">
     <jsp:include page="/WEB-INF/views/partials/chat-widget.jsp" />

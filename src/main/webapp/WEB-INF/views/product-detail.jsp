@@ -8,17 +8,24 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="csrf-token" content="${fn:escapeXml(_csrfToken)}" />
+    <meta name="description" content="${fn:escapeXml(product.description)}" />
+    <meta property="og:title" content="${fn:escapeXml(product.name)} — FashionStore" />
+    <meta property="og:description" content="${fn:escapeXml(product.description)}" />
+    <meta property="og:type" content="product" />
+    <meta property="og:image" content="${fn:startsWith(product.imagePath, 'http') ? fn:escapeXml(product.imagePath) : pageContext.request.contextPath.concat(fn:escapeXml(product.imagePath))}" />
+    <link rel="icon" type="image/svg+xml" href="${pageContext.request.contextPath}/assets/images/favicon.svg" />
     <title><c:out value="${product.name}" /> — FashionStore</title>
 
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/base.css" />
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/navbar.css" />
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/products.css" />
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/footer.css" />
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/base.css?v=${fn:escapeXml(applicationScope.assetVersion)}" />
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/navbar.css?v=${fn:escapeXml(applicationScope.assetVersion)}" />
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/products.css?v=${fn:escapeXml(applicationScope.assetVersion)}" />
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/footer.css?v=${fn:escapeXml(applicationScope.assetVersion)}" />
 </head>
 <body data-ctx="${fn:escapeXml(pageContext.request.contextPath)}" data-auth="${not empty sessionScope.user}">
 
 <jsp:include page="/WEB-INF/views/partials/navbar.jsp" />
 
+<div id="main-content" tabindex="-1">
 <main class="container" style="padding:40px 24px 80px;" id="product-detail-root"
       data-product-id="${product.productId}"
       data-base-price="${product.price}"
@@ -230,7 +237,8 @@
                     <div class="product-card">
                         <a href="${pageContext.request.contextPath}${rel.seoPath}" class="card-img" style="height:240px;">
                             <img src="${fn:startsWith(rel.imagePath, 'http') ? fn:escapeXml(rel.imagePath) : pageContext.request.contextPath.concat(fn:escapeXml(rel.imagePath))}"
-                                 alt="${fn:escapeXml(rel.name)}" />
+                                 alt="${fn:escapeXml(rel.name)}"
+                                 loading="lazy" decoding="async" />
                         </a>
                         <div class="card-body">
                             <h4><a href="${pageContext.request.contextPath}${rel.seoPath}"><c:out value="${rel.name}" /></a></h4>
@@ -251,7 +259,8 @@
                     <div class="product-card">
                         <a href="${pageContext.request.contextPath}${rv.seoPath}" class="card-img" style="height:220px;">
                             <img src="${fn:startsWith(rv.imagePath, 'http') ? fn:escapeXml(rv.imagePath) : pageContext.request.contextPath.concat(fn:escapeXml(rv.imagePath))}"
-                                 alt="${fn:escapeXml(rv.name)}" />
+                                 alt="${fn:escapeXml(rv.name)}"
+                                 loading="lazy" decoding="async" />
                         </a>
                         <div class="card-body">
                             <h4><a href="${pageContext.request.contextPath}${rv.seoPath}"><c:out value="${rv.name}" /></a></h4>
@@ -263,6 +272,7 @@
         </section>
     </c:if>
 </main>
+</div>
 
 <script src="${pageContext.request.contextPath}/assets/js/product-detail.js" defer></script>
 <jsp:include page="/WEB-INF/views/partials/footer.jsp" />

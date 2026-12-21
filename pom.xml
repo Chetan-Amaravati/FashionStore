@@ -124,6 +124,13 @@
             <version>2.0.3</version>
         </dependency>
 
+        <!-- Caching (Caffeine) -->
+        <dependency>
+            <groupId>com.github.ben-manes.caffeine</groupId>
+            <artifactId>caffeine</artifactId>
+            <version>3.1.8</version>
+        </dependency>
+
         <!-- PDF Invoices, CSV & Razorpay Payments -->
         <dependency>
             <groupId>com.github.librepdf</groupId>

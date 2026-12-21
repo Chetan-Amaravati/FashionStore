@@ -652,5 +652,153 @@ input, select, textarea {
 }
 .admin-subnav a:hover { border-color: var(--gold); color: var(--gold-hover); }
 
+/* ========== ACCESSIBILITY, SKELETONS, RESPONSIVE & DARK MODE (Phase 6) ========== */
+.skip-link {
+    position: absolute;
+    left: -9999px;
+    top: 8px;
+    z-index: 9999;
+    background: var(--gold);
+    color: #1c1c1c;
+    font-weight: 700;
+    padding: 8px 16px;
+    border-radius: 999px;
+}
+.skip-link:focus {
+    left: 16px;
+}
+:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+}
+
+.theme-toggle-btn {
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.16);
+    color: #fff;
+    border-radius: 999px;
+    padding: 6px 11px;
+    font-size: 14px;
+    cursor: pointer;
+    transition: var(--transition);
+}
+.theme-toggle-btn:hover {
+    border-color: var(--gold);
+    background: rgba(255,255,255,0.14);
+}
+
+.skeleton-shimmer {
+    background: linear-gradient(90deg, rgba(0,0,0,0.05) 25%, rgba(0,0,0,0.11) 50%, rgba(0,0,0,0.05) 75%);
+    background-size: 200% 100%;
+    animation: fsSkeletonPulse 1.3s infinite linear;
+}
+@keyframes fsSkeletonPulse {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+}
+
+[data-theme="dark"] {
+    --bg-cream: #111215;
+    --navbar-dark: #0a0b0d;
+    --card-white: #1b1d22;
+    --text-dark: #f3f4f6;
+    --border-light: rgba(255,255,255,0.12);
+    --shadow-sm: 0 2px 10px rgba(0,0,0,0.4);
+    --shadow-md: 0 4px 20px rgba(0,0,0,0.5);
+    --shadow-lg: 0 8px 40px rgba(0,0,0,0.65);
+}
+[data-theme="dark"] .filter-sidebar,
+[data-theme="dark"] .product-card,
+[data-theme="dark"] .profile-card,
+[data-theme="dark"] .cart-summary,
+[data-theme="dark"] .cart-table,
+[data-theme="dark"] .cart-empty,
+[data-theme="dark"] .admin-panel-card,
+[data-theme="dark"] .admin-kpi-card,
+[data-theme="dark"] .admin-subnav a,
+[data-theme="dark"] .notif-dropdown,
+[data-theme="dark"] .search-suggest-dropdown,
+[data-theme="dark"] .chat-panel,
+[data-theme="dark"] .page-link,
+[data-theme="dark"] .swatch-btn,
+[data-theme="dark"] .color-swatch-btn,
+[data-theme="dark"] .wishlist-heart-btn,
+[data-theme="dark"] .qty-stepper button,
+[data-theme="dark"] .admin-conv-item,
+[data-theme="dark"] .chat-bubble.admin,
+[data-theme="dark"] .chat-welcome,
+[data-theme="dark"] .flash-sale-admin-row,
+[data-theme="dark"] main > div[style*="background:#fff"],
+[data-theme="dark"] section[style*="background:#fff"],
+[data-theme="dark"] div[style*="background:#fff"] {
+    background: var(--card-white) !important;
+    color: var(--text-dark) !important;
+    border-color: var(--border-light) !important;
+}
+[data-theme="dark"] .chat-messages,
+[data-theme="dark"] .chat-input-row,
+[data-theme="dark"] .chat-typing {
+    background: #14161a !important;
+    color: var(--text-dark) !important;
+}
+[data-theme="dark"] input,
+[data-theme="dark"] select,
+[data-theme="dark"] textarea {
+    background: #14161a;
+    color: var(--text-dark);
+    border-color: rgba(255,255,255,0.2);
+}
+[data-theme="dark"] .notif-item.unread,
+[data-theme="dark"] .admin-conv-item.active {
+    background: #25221a;
+}
+[data-theme="dark"] .page-link.active,
+[data-theme="dark"] .swatch-btn.active {
+    background: var(--gold);
+    color: #111;
+    border-color: var(--gold);
+}
+[data-theme="dark"] p, [data-theme="dark"] label, [data-theme="dark"] .suggest-sub,
+[data-theme="dark"] .notif-item-msg, [data-theme="dark"] .breadcrumb-nav {
+    color: #cbd5e1;
+}
+
+@media (max-width: 900px) {
+    .products-layout,
+    .cart-layout,
+    .admin-grid-2,
+    .admin-inbox-layout {
+        grid-template-columns: 1fr;
+    }
+    .filter-sidebar {
+        position: static;
+        max-height: none;
+    }
+    .cart-table thead {
+        display: none;
+    }
+    .cart-table tbody tr {
+        display: block;
+        border-bottom: 1px solid var(--border-light);
+        padding: 12px 0;
+    }
+    .cart-table tbody td {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 8px 16px;
+        border: none;
+        gap: 10px;
+    }
+    .cart-table tbody td::before {
+        content: attr(data-label);
+        font-weight: 700;
+        font-size: 12px;
+        text-transform: uppercase;
+        color: #888;
+    }
+}
+
+
 
 

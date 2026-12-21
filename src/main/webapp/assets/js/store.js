@@ -149,6 +149,48 @@
         });
     }
 
+    function initThemeToggle() {
+        const html = document.documentElement;
+        const btn = document.getElementById("theme-toggle-btn");
+        const applyTheme = (theme) => {
+            if (theme === "dark") {
+                html.setAttribute("data-theme", "dark");
+            } else {
+                html.removeAttribute("data-theme");
+            }
+            if (btn) {
+                btn.setAttribute("aria-pressed", String(theme === "dark"));
+                btn.textContent = theme === "dark" ? "☀️" : "🌙";
+                btn.title = theme === "dark" ? "Switch to light mode" : "Switch to dark mode";
+            }
+        };
+
+        let saved = "light";
+        try {
+            saved = localStorage.getItem("fs_theme")
+                || (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        } catch (e) { /* storage disabled */ }
+        applyTheme(saved);
+
+        if (btn) {
+            btn.addEventListener("click", () => {
+                const next = html.getAttribute("data-theme") === "dark" ? "light" : "dark";
+                applyTheme(next);
+                try { localStorage.setItem("fs_theme", next); } catch (e) { /* ignore */ }
+            });
+        }
+    }
+
+    function initLazyImageSkeletons() {
+        document.querySelectorAll('img[loading="lazy"]').forEach((img) => {
+            if (img.complete) return;
+            img.classList.add("skeleton-shimmer");
+            const clear = () => img.classList.remove("skeleton-shimmer");
+            img.addEventListener("load", clear, { once: true });
+            img.addEventListener("error", clear, { once: true });
+        });
+    }
+
     function refreshCartBadgeOnLoad() {
         if (document.body.dataset.auth !== "true") return;
         apiFetch(getContextPath() + "/api/cart")
@@ -165,9 +207,11 @@
     };
 
     document.addEventListener("DOMContentLoaded", () => {
+        initThemeToggle();
         initNavbarToggle();
         initAjaxQuickAdd();
         initWishlistButtons();
+        initLazyImageSkeletons();
         refreshCartBadgeOnLoad();
     });
 })();

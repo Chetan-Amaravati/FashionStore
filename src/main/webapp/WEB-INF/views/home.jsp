@@ -9,18 +9,23 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="csrf-token" content="${fn:escapeXml(_csrfToken)}" />
     <meta name="description" content="FashionStore - Discover premium fashion, curated collections for men, women, kids and accessories." />
+    <meta property="og:title" content="FashionStore — Discover Your Style" />
+    <meta property="og:description" content="Curated contemporary luxury apparel for men, women, kids and accessories." />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="${pageContext.request.contextPath}/assets/images/men.jpg" />
+    <link rel="icon" type="image/svg+xml" href="${pageContext.request.contextPath}/assets/images/favicon.svg" />
     <title>FashionStore — Discover Your Style</title>
 
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/base.css" />
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/navbar.css" />
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/home.css" />
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/footer.css" />
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/base.css?v=${fn:escapeXml(applicationScope.assetVersion)}" />
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/navbar.css?v=${fn:escapeXml(applicationScope.assetVersion)}" />
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/home.css?v=${fn:escapeXml(applicationScope.assetVersion)}" />
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/footer.css?v=${fn:escapeXml(applicationScope.assetVersion)}" />
 </head>
 <body data-ctx="${fn:escapeXml(pageContext.request.contextPath)}" data-auth="${not empty sessionScope.user}">
 
 <jsp:include page="/WEB-INF/views/partials/navbar.jsp" />
 
-<section class="hero">
+<section class="hero" id="main-content" tabindex="-1">
     <div class="hero-content">
         <p class="hero-eyebrow">New season · Curated for you</p>
         <h1>Wear what feels like you.</h1>
@@ -115,7 +120,8 @@
                 <div class="product-card">
                     <a href="${pageContext.request.contextPath}${product.seoPath}" class="card-img">
                         <img src="${fn:startsWith(product.imagePath, 'http') ? fn:escapeXml(product.imagePath) : pageContext.request.contextPath.concat(fn:escapeXml(product.imagePath))}"
-                             alt="${fn:escapeXml(product.name)}" />
+                             alt="${fn:escapeXml(product.name)}"
+                             loading="lazy" decoding="async" />
                     </a>
                     <div class="card-body">
                         <div>

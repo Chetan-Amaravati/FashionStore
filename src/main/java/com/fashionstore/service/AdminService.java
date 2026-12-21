@@ -59,6 +59,7 @@ public class AdminService {
     private final OrderDAO orderDAO;
     private final InventoryService inventoryService;
     private final AuditLogService auditLogService;
+    private final CacheService cacheService;
 
     public AdminService(ProductDAO productDAO,
                         ProductVariantDAO variantDAO,
@@ -70,6 +71,21 @@ public class AdminService {
                         OrderDAO orderDAO,
                         InventoryService inventoryService,
                         AuditLogService auditLogService) {
+        this(productDAO, variantDAO, categoryDAO, sizeDAO, colorDAO, couponDAO,
+                userDAO, orderDAO, inventoryService, auditLogService, null);
+    }
+
+    public AdminService(ProductDAO productDAO,
+                        ProductVariantDAO variantDAO,
+                        CategoryDAO categoryDAO,
+                        SizeDAO sizeDAO,
+                        ColorDAO colorDAO,
+                        CouponDAO couponDAO,
+                        UserDAO userDAO,
+                        OrderDAO orderDAO,
+                        InventoryService inventoryService,
+                        AuditLogService auditLogService,
+                        CacheService cacheService) {
         this.productDAO = Objects.requireNonNull(productDAO);
         this.variantDAO = Objects.requireNonNull(variantDAO);
         this.categoryDAO = Objects.requireNonNull(categoryDAO);
@@ -80,6 +96,7 @@ public class AdminService {
         this.orderDAO = Objects.requireNonNull(orderDAO);
         this.inventoryService = Objects.requireNonNull(inventoryService);
         this.auditLogService = Objects.requireNonNull(auditLogService);
+        this.cacheService = cacheService;
     }
 
     /* ---------------- Products & Variants ---------------- */
@@ -115,6 +132,7 @@ public class AdminService {
         p.setActive(active);
 
         Product created = productDAO.createProduct(p);
+        invalidateCatalogCache();
         auditLogService.record(admin, "CREATE_PRODUCT", "PRODUCT", String.valueOf(created.getProductId()),
                 "Created '" + created.getName() + "' (₹" + created.getPrice() + ")", ip);
         return created;
@@ -153,6 +171,7 @@ public class AdminService {
         existing.setFeatured(featured);
         existing.setActive(active);
         productDAO.updateProduct(existing);
+        invalidateProductCache(productId);
 
         auditLogService.record(admin, "UPDATE_PRODUCT", "PRODUCT", String.valueOf(productId),
                 "Updated '" + cleanName + "' (₹" + existing.getPrice() + ", active=" + active + ")", ip);
@@ -163,6 +182,7 @@ public class AdminService {
         if (!productDAO.setProductActive(productId, active)) {
             throw new NotFoundException("Product not found");
         }
+        invalidateProductCache(productId);
         auditLogService.record(admin, active ? "ACTIVATE_PRODUCT" : "DEACTIVATE_PRODUCT",
                 "PRODUCT", String.valueOf(productId), "active=" + active, ip);
     }
@@ -282,6 +302,7 @@ public class AdminService {
         auditLogService.record(admin, "IMPORT_CSV", "PRODUCT", "BULK",
                 "productsCreated=" + productsCreated + ", variantsUpserted=" + variantsUpserted + ", errors=" + errors.size(),
                 ip);
+        invalidateCatalogCache();
         return new CsvImportResult(productsCreated, variantsUpserted, errors);
     }
 
@@ -293,6 +314,7 @@ public class AdminService {
             throw new ValidationException("Category name must be 1 to 80 characters");
         }
         Category created = categoryDAO.create(clean, toSlug(clean));
+        invalidateCatalogCache();
         auditLogService.record(admin, "CREATE_CATEGORY", "CATEGORY", String.valueOf(created.getCategoryId()), clean, ip);
         return created;
     }
@@ -301,6 +323,7 @@ public class AdminService {
         if (!categoryDAO.delete(categoryId)) {
             throw new NotFoundException("Category not found");
         }
+        invalidateCatalogCache();
         auditLogService.record(admin, "DELETE_CATEGORY", "CATEGORY", String.valueOf(categoryId), "Deleted", ip);
     }
 
@@ -310,6 +333,7 @@ public class AdminService {
             throw new ValidationException("Size name must be 1 to 20 characters");
         }
         Size created = sizeDAO.create(clean.toUpperCase());
+        invalidateCatalogCache();
         auditLogService.record(admin, "CREATE_SIZE", "SIZE", String.valueOf(created.getSizeId()), created.getSizeName(), ip);
         return created;
     }
@@ -318,6 +342,7 @@ public class AdminService {
         if (!sizeDAO.delete(sizeId)) {
             throw new NotFoundException("Size not found");
         }
+        invalidateCatalogCache();
         auditLogService.record(admin, "DELETE_SIZE", "SIZE", String.valueOf(sizeId), "Deleted", ip);
     }
 
@@ -329,6 +354,7 @@ public class AdminService {
         String hex = (hexCode != null && hexCode.trim().matches("^#[0-9a-fA-F]{6}$"))
                 ? hexCode.trim().toUpperCase() : "#1C1C1C";
         Color created = colorDAO.create(clean, hex);
+        invalidateCatalogCache();
         auditLogService.record(admin, "CREATE_COLOR", "COLOR", String.valueOf(created.getColorId()),
                 clean + " (" + hex + ")", ip);
         return created;
@@ -338,6 +364,7 @@ public class AdminService {
         if (!colorDAO.delete(colorId)) {
             throw new NotFoundException("Color not found");
         }
+        invalidateCatalogCache();
         auditLogService.record(admin, "DELETE_COLOR", "COLOR", String.valueOf(colorId), "Deleted", ip);
     }
 
@@ -453,6 +480,18 @@ public class AdminService {
     }
 
     /* ---------------- Helpers ---------------- */
+
+    private void invalidateCatalogCache() {
+        if (cacheService != null) {
+            cacheService.invalidateAllCatalog();
+        }
+    }
+
+    private void invalidateProductCache(int productId) {
+        if (cacheService != null) {
+            cacheService.invalidateProduct(productId);
+        }
+    }
 
     private static String validateProductName(String name) {
         String clean = ValidationUtil.trimToNull(name);
