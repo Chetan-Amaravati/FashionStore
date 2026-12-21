@@ -12,4 +12,10 @@ public interface CategoryDAO {
     Optional<Category> getCategoryById(int categoryId);
 
     Optional<Category> getCategoryByName(String categoryName);
+
+    Category create(String categoryName, String slug);
+
+    boolean update(int categoryId, String categoryName, String slug);
+
+    boolean delete(int categoryId);
 }

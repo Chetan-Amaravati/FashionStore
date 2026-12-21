@@ -12,4 +12,8 @@ public interface ColorDAO {
     Optional<Color> getColorById(int colorId);
 
     Optional<Color> getColorByName(String colorName);
+
+    Color create(String colorName, String hexCode);
+
+    boolean delete(int colorId);
 }

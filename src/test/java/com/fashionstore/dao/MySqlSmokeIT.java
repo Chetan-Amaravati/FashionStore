@@ -249,4 +249,40 @@ class MySqlSmokeIT {
 
         assertEquals(0, provider.getPoolStats().activeConnections());
     }
+
+    @Test
+    void phase5AdminCrudAuditAndCsvSmoke() throws Exception {
+        com.fashionstore.config.ServiceRegistry reg = new com.fashionstore.config.ServiceRegistry(provider);
+        reg.getUserService().ensureBootstrapAdmin("admin.it@fashionstore.local", "AdminItPass123!");
+        User admin = reg.getUserService().getByEmail("admin.it@fashionstore.local");
+        assertNotNull(admin);
+        assertTrue(admin.isAdmin());
+
+        com.fashionstore.service.AdminService adminSvc = reg.getAdminService();
+        Product created = adminSvc.createProduct(admin, "Heritage Tweed Overcoat", "Wool overcoat", 6999.0, 1,
+                "/uploads/tweed_test.jpg", true, true, "127.0.0.1");
+        assertNotNull(created);
+        assertEquals("/uploads/tweed_test.jpg", created.getImagePath());
+
+        ProductVariant v = adminSvc.saveVariant(admin, created.getProductId(), 2, 1, 12, "127.0.0.1");
+        assertEquals(12, v.getStockQuantity());
+
+        String csv = "name,description,price,category,image_url,size,color,stock,featured\n"
+                   + "CSV Cashmere Scarf,Warm brushed knit,1499.00,Accessories,accessories.jpg,M,Ivory,20,false\n";
+        var csvRes = adminSvc.importProductsCsv(admin,
+                new java.io.ByteArrayInputStream(csv.getBytes(java.nio.charset.StandardCharsets.UTF_8)),
+                "127.0.0.1");
+        assertEquals(1, csvRes.productsCreated());
+        assertEquals(1, csvRes.variantsUpserted());
+
+        var coupon = adminSvc.createCoupon(admin, "ADMIN20", "PERCENT", 20.0, 1000.0, 500.0, 10, "127.0.0.1");
+        assertEquals("ADMIN20", coupon.getCode());
+        adminSvc.toggleCoupon(admin, coupon.getCouponId(), false, "127.0.0.1");
+
+        String ordersCsv = adminSvc.exportOrdersCsv(null, null);
+        assertTrue(ordersCsv.startsWith("Order ID,"));
+
+        assertFalse(reg.getAuditLogService().getRecent("PRODUCT", 20).isEmpty());
+        assertEquals(0, provider.getPoolStats().activeConnections());
+    }
 }

@@ -1,6 +1,7 @@
 package com.fashionstore.config;
 
 import com.fashionstore.dao.AddressDAO;
+import com.fashionstore.dao.AdminAuditLogDAO;
 import com.fashionstore.dao.BackInStockDAO;
 import com.fashionstore.dao.CartDAO;
 import com.fashionstore.dao.CategoryDAO;
@@ -20,6 +21,7 @@ import com.fashionstore.dao.UserDAO;
 import com.fashionstore.dao.UserTokenDAO;
 import com.fashionstore.dao.WishlistDAO;
 import com.fashionstore.dao.impl.AddressDAOImpl;
+import com.fashionstore.dao.impl.AdminAuditLogDAOImpl;
 import com.fashionstore.dao.impl.BackInStockDAOImpl;
 import com.fashionstore.dao.impl.CartDAOImpl;
 import com.fashionstore.dao.impl.CategoryDAOImpl;
@@ -39,6 +41,8 @@ import com.fashionstore.dao.impl.UserDAOImpl;
 import com.fashionstore.dao.impl.UserTokenDAOImpl;
 import com.fashionstore.dao.impl.WishlistDAOImpl;
 import com.fashionstore.service.AddressService;
+import com.fashionstore.service.AdminService;
+import com.fashionstore.service.AuditLogService;
 import com.fashionstore.service.BackInStockService;
 import com.fashionstore.service.CartService;
 import com.fashionstore.service.CatalogService;
@@ -89,6 +93,8 @@ public final class ServiceRegistry {
     private final BackInStockService backInStockService;
     private final ChatService chatService;
     private final SearchSuggestService searchSuggestService;
+    private final AuditLogService auditLogService;
+    private final AdminService adminService;
 
     public ServiceRegistry(DataSourceProvider dataSourceProvider) {
         this.dataSourceProvider = dataSourceProvider;
@@ -116,6 +122,7 @@ public final class ServiceRegistry {
         FlashSaleDAO flashSaleDAO = new FlashSaleDAOImpl(dataSource);
         ChatDAO chatDAO = new ChatDAOImpl(dataSource);
         BackInStockDAO backInStockDAO = new BackInStockDAOImpl(dataSource);
+        AdminAuditLogDAO adminAuditLogDAO = new AdminAuditLogDAOImpl(dataSource);
         assert orderItemDAO != null;
 
         this.emailService = new EmailService();
@@ -141,6 +148,10 @@ public final class ServiceRegistry {
                 flashSaleDAO, productDAO, wishlistDAO, notificationService, realtimeEventService);
         this.chatService = new ChatService(chatDAO, realtimeEventService);
         this.searchSuggestService = new SearchSuggestService(productDAO, flashSaleDAO);
+        this.auditLogService = new AuditLogService(adminAuditLogDAO);
+        this.adminService = new AdminService(
+                productDAO, productVariantDAO, categoryDAO, sizeDAO, colorDAO, couponDAO,
+                userDAO, orderDAO, inventoryService, auditLogService);
     }
 
     public static ServiceRegistry from(ServletContext context) {
@@ -229,5 +240,13 @@ public final class ServiceRegistry {
 
     public SearchSuggestService getSearchSuggestService() {
         return searchSuggestService;
+    }
+
+    public AuditLogService getAuditLogService() {
+        return auditLogService;
+    }
+
+    public AdminService getAdminService() {
+        return adminService;
     }
 }

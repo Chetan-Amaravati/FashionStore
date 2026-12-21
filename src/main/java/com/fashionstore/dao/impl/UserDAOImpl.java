@@ -13,6 +13,8 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Timestamp;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 
 public class UserDAOImpl implements UserDAO {
@@ -193,6 +195,50 @@ public class UserDAOImpl implements UserDAO {
         } catch (SQLException e) {
             log.error("Failed to check email existence email={}", email, e);
             throw new DataAccessException("Failed to check email existence", e);
+        }
+    }
+
+    @Override
+    public List<User> listAllUsers(String keyword, int limit) {
+        boolean hasQuery = keyword != null && !keyword.isBlank();
+        String sql = "SELECT " + USER_COLUMNS + " FROM users "
+                   + (hasQuery ? "WHERE LOWER(name) LIKE ? OR LOWER(email) LIKE ? OR phone LIKE ? " : "")
+                   + "ORDER BY user_id DESC LIMIT ?";
+        List<User> list = new ArrayList<>();
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            int idx = 1;
+            if (hasQuery) {
+                String pat = "%" + keyword.trim().toLowerCase() + "%";
+                ps.setString(idx++, pat);
+                ps.setString(idx++, pat);
+                ps.setString(idx++, "%" + keyword.trim() + "%");
+            }
+            ps.setInt(idx, Math.max(1, Math.min(500, limit)));
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    list.add(extractUser(rs));
+                }
+            }
+            return list;
+        } catch (SQLException e) {
+            log.error("Failed to list users for admin", e);
+            throw new DataAccessException("Failed to list users", e);
+        }
+    }
+
+    @Override
+    public boolean updateRoleAndStatus(int userId, String role, boolean enabled) {
+        String sql = "UPDATE users SET role = ?, enabled = ? WHERE user_id = ?";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, role);
+            ps.setBoolean(2, enabled);
+            ps.setInt(3, userId);
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            log.error("Failed to update role/enabled for userId={}", userId, e);
+            throw new DataAccessException("Failed to update user permissions", e);
         }
     }
 

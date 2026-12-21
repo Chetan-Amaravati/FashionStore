@@ -11,6 +11,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -71,6 +72,57 @@ public class CategoryDAOImpl implements CategoryDAO {
         } catch (SQLException e) {
             log.error("Failed to fetch categoryName={}", categoryName, e);
             throw new DataAccessException("Failed to load category by name", e);
+        }
+    }
+
+    @Override
+    public Category create(String categoryName, String slug) {
+        String sql = "INSERT INTO categories(category_name, slug) VALUES (?, ?)";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+            ps.setString(1, categoryName);
+            ps.setString(2, slug);
+            ps.executeUpdate();
+            Category c = new Category();
+            c.setCategoryName(categoryName);
+            c.setSlug(slug);
+            try (ResultSet keys = ps.getGeneratedKeys()) {
+                if (keys.next()) {
+                    c.setCategoryId(keys.getInt(1));
+                }
+            }
+            return c;
+        } catch (SQLException e) {
+            log.error("Failed to create category={}", categoryName, e);
+            throw new DataAccessException("Failed to create category (may already exist)", e);
+        }
+    }
+
+    @Override
+    public boolean update(int categoryId, String categoryName, String slug) {
+        String sql = "UPDATE categories SET category_name = ?, slug = ? WHERE category_id = ?";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, categoryName);
+            ps.setString(2, slug);
+            ps.setInt(3, categoryId);
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            log.error("Failed to update categoryId={}", categoryId, e);
+            throw new DataAccessException("Failed to update category", e);
+        }
+    }
+
+    @Override
+    public boolean delete(int categoryId) {
+        String sql = "DELETE FROM categories WHERE category_id = ?";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, categoryId);
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            log.error("Failed to delete categoryId={}", categoryId, e);
+            throw new DataAccessException("Cannot delete category while products belong to it", e);
         }
     }
 

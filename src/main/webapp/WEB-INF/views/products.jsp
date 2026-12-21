@@ -133,7 +133,7 @@
                             <c:forEach var="product" items="${productList}">
                                 <div class="product-card" style="display:flex;flex-direction:column;">
                                     <a href="${pageContext.request.contextPath}${product.seoPath}" class="card-img">
-                                        <img src="${pageContext.request.contextPath}/assets/images/${fn:escapeXml(product.imageUrl)}"
+                                        <img src="${fn:startsWith(product.imagePath, 'http') ? fn:escapeXml(product.imagePath) : pageContext.request.contextPath.concat(fn:escapeXml(product.imagePath))}"
                                              alt="${fn:escapeXml(product.name)}" />
                                     </a>
                                     <div class="card-body" style="display:flex;flex-direction:column;flex:1;justify-content:space-between;">

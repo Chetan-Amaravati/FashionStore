@@ -53,7 +53,7 @@
                             <tr data-cart-id="${item.cartId}" data-variant-id="${item.variantId}">
                                 <td data-label="Product">
                                     <div class="cart-item-info">
-                                        <img src="${pageContext.request.contextPath}/assets/images/${fn:escapeXml(item.imageUrl)}"
+                                        <img src="${fn:startsWith(item.imagePath, 'http') ? fn:escapeXml(item.imagePath) : pageContext.request.contextPath.concat(fn:escapeXml(item.imagePath))}"
                                              alt="${fn:escapeXml(item.productName)}" />
                                         <div>
                                             <div class="item-name">

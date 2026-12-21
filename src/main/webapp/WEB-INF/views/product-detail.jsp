@@ -51,18 +51,19 @@
         <div>
             <div style="border-radius:14px;overflow:hidden;background:var(--bg-cream);aspect-ratio:3/4;">
                 <img id="main-product-image"
-                     src="${pageContext.request.contextPath}/assets/images/${fn:escapeXml(product.imageUrl)}"
+                     src="${fn:startsWith(product.imagePath, 'http') ? fn:escapeXml(product.imagePath) : pageContext.request.contextPath.concat(fn:escapeXml(product.imagePath))}"
                      alt="${fn:escapeXml(product.name)}"
                      style="width:100%;height:100%;object-fit:cover;" />
             </div>
             <c:if test="${fn:length(images) > 1}">
                 <div style="display:flex;gap:12px;margin-top:14px;">
                     <c:forEach var="img" items="${images}" varStatus="st">
+                        <c:set var="resolvedImg" value="${fn:startsWith(img.imagePath, 'http') ? fn:escapeXml(img.imagePath) : pageContext.request.contextPath.concat(fn:escapeXml(img.imagePath))}" />
                         <button type="button"
                                 class="gallery-thumb ${st.first ? 'active' : ''}"
-                                data-src="${pageContext.request.contextPath}/assets/images/${fn:escapeXml(img.imageUrl)}"
+                                data-src="${resolvedImg}"
                                 style="border:2px solid ${st.first ? 'var(--gold)' : 'transparent'};border-radius:8px;overflow:hidden;width:72px;height:86px;padding:0;cursor:pointer;background:#fff;">
-                            <img src="${pageContext.request.contextPath}/assets/images/${fn:escapeXml(img.imageUrl)}"
+                            <img src="${resolvedImg}"
                                  alt="${fn:escapeXml(img.altText)}"
                                  style="width:100%;height:100%;object-fit:cover;" />
                         </button>
@@ -228,7 +229,7 @@
                 <c:forEach var="rel" items="${relatedProducts}">
                     <div class="product-card">
                         <a href="${pageContext.request.contextPath}${rel.seoPath}" class="card-img" style="height:240px;">
-                            <img src="${pageContext.request.contextPath}/assets/images/${fn:escapeXml(rel.imageUrl)}"
+                            <img src="${fn:startsWith(rel.imagePath, 'http') ? fn:escapeXml(rel.imagePath) : pageContext.request.contextPath.concat(fn:escapeXml(rel.imagePath))}"
                                  alt="${fn:escapeXml(rel.name)}" />
                         </a>
                         <div class="card-body">
@@ -249,7 +250,7 @@
                 <c:forEach var="rv" items="${recentlyViewed}">
                     <div class="product-card">
                         <a href="${pageContext.request.contextPath}${rv.seoPath}" class="card-img" style="height:220px;">
-                            <img src="${pageContext.request.contextPath}/assets/images/${fn:escapeXml(rv.imageUrl)}"
+                            <img src="${fn:startsWith(rv.imagePath, 'http') ? fn:escapeXml(rv.imagePath) : pageContext.request.contextPath.concat(fn:escapeXml(rv.imagePath))}"
                                  alt="${fn:escapeXml(rv.name)}" />
                         </a>
                         <div class="card-body">

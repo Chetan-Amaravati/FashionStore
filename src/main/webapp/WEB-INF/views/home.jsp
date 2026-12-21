@@ -22,20 +22,46 @@
 
 <section class="hero">
     <div class="hero-content">
-        <h1>Discover Your Style</h1>
+        <p class="hero-eyebrow">New season · Curated for you</p>
+        <h1>Wear what feels like you.</h1>
         <p>
-            Explore curated collections of premium fashion.
-            Timeless elegance meets modern design.
+            Discover considered essentials, statement pieces and everyday classics
+            selected for effortless style.
         </p>
-        <a href="${pageContext.request.contextPath}/products" class="btn btn-gold">Shop Now</a>
+        <div class="hero-actions">
+            <a href="${pageContext.request.contextPath}/products" class="btn btn-gold">Shop the collection</a>
+            <a href="${pageContext.request.contextPath}/products?sort=newest" class="btn btn-hero-secondary">Explore new arrivals</a>
+        </div>
+    </div>
+</section>
+
+<section class="service-strip" aria-label="Store benefits">
+    <div class="container service-grid">
+        <div class="service-item">
+            <span class="service-icon" aria-hidden="true">↗</span>
+            <div><strong>Easy returns</strong><small>Simple 30-day returns</small></div>
+        </div>
+        <div class="service-item">
+            <span class="service-icon" aria-hidden="true">◇</span>
+            <div><strong>Secure checkout</strong><small>Protected payments</small></div>
+        </div>
+        <div class="service-item">
+            <span class="service-icon" aria-hidden="true">✦</span>
+            <div><strong>Curated quality</strong><small>Styles selected with care</small></div>
+        </div>
+        <div class="service-item">
+            <span class="service-icon" aria-hidden="true">⌁</span>
+            <div><strong>Fast support</strong><small>Help when you need it</small></div>
+        </div>
     </div>
 </section>
 
 <section class="trending">
     <div class="container">
         <div class="section-heading">
-            <h2>Trending Collections</h2>
-            <p>Explore our curated categories</p>
+            <p class="section-kicker">Explore the edit</p>
+            <h2>Shop by collection</h2>
+            <p>Find the pieces that fit your world</p>
             <div class="section-divider"></div>
         </div>
 
@@ -63,6 +89,14 @@
                     <span>Explore Collection →</span>
                 </div>
             </a>
+
+            <a href="${pageContext.request.contextPath}/products?category=kids" class="trending-card">
+                <img src="${pageContext.request.contextPath}/assets/images/kids-fashion.jpg" alt="Kids Collection" />
+                <div class="overlay">
+                    <h3>Kids</h3>
+                    <span>Explore Collection →</span>
+                </div>
+            </a>
         </div>
     </div>
 </section>
@@ -70,19 +104,20 @@
 <section class="featured">
     <div class="container">
         <div class="section-heading">
-            <h2>Featured Products</h2>
-            <p>Handpicked styles just for you</p>
+            <p class="section-kicker">Just for you</p>
+            <h2>Featured pieces</h2>
+            <p>Handpicked styles with an effortless point of view</p>
             <div class="section-divider"></div>
         </div>
 
         <div class="featured-grid">
             <c:forEach var="product" items="${featuredProducts}">
-                <div class="product-card" style="display:flex;flex-direction:column;">
+                <div class="product-card">
                     <a href="${pageContext.request.contextPath}${product.seoPath}" class="card-img">
-                        <img src="${pageContext.request.contextPath}/assets/images/${fn:escapeXml(product.imageUrl)}"
+                        <img src="${fn:startsWith(product.imagePath, 'http') ? fn:escapeXml(product.imagePath) : pageContext.request.contextPath.concat(fn:escapeXml(product.imagePath))}"
                              alt="${fn:escapeXml(product.name)}" />
                     </a>
-                    <div class="card-body" style="display:flex;flex-direction:column;flex:1;justify-content:space-between;">
+                    <div class="card-body">
                         <div>
                             <h4>
                                 <a href="${pageContext.request.contextPath}${product.seoPath}">
@@ -101,15 +136,19 @@
                 </div>
             </c:forEach>
         </div>
+        <div class="featured-action">
+            <a href="${pageContext.request.contextPath}/products" class="btn btn-outline">View all products</a>
+        </div>
     </div>
 </section>
 
 <section class="newsletter">
     <div class="container">
         <div class="newsletter-box">
-            <h2>Stay in Style</h2>
-            <p>Browse our latest curated drops and timeless wardrobe staples.</p>
-            <a href="${pageContext.request.contextPath}/products" class="btn btn-gold">Explore Collection</a>
+            <p class="newsletter-kicker">The next chapter</p>
+            <h2>Refresh your wardrobe.</h2>
+            <p>Browse the latest curated drops and timeless staples.</p>
+            <a href="${pageContext.request.contextPath}/products?sort=newest" class="btn btn-gold">Discover new arrivals</a>
         </div>
     </div>
 </section>

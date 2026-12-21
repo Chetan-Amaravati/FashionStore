@@ -8,6 +8,7 @@ import com.fashionstore.model.FlashSale;
 import com.fashionstore.model.Order;
 import com.fashionstore.model.ProductVariant;
 import com.fashionstore.model.User;
+import com.fashionstore.service.AuditLogService;
 import com.fashionstore.service.ChatService;
 import com.fashionstore.service.FlashSaleService;
 import com.fashionstore.service.InventoryService;
@@ -33,6 +34,7 @@ public class AdminRealtimeApiServlet extends HttpServlet {
     private InventoryService inventoryService;
     private FlashSaleService flashSaleService;
     private ChatService chatService;
+    private AuditLogService auditLogService;
     private RealtimeHub realtimeHub;
 
     @Override
@@ -42,6 +44,7 @@ public class AdminRealtimeApiServlet extends HttpServlet {
         inventoryService = reg.getInventoryService();
         flashSaleService = reg.getFlashSaleService();
         chatService = reg.getChatService();
+        auditLogService = reg.getAuditLogService();
         realtimeHub = reg.getRealtimeHub();
     }
 
@@ -92,12 +95,16 @@ public class AdminRealtimeApiServlet extends HttpServlet {
                     String status = body.path("status").asText("");
                     String note = body.path("note").asText("");
                     Order updated = orderService.updateOrderStatusByAdmin(orderId, status, note, admin.getUserId());
+                    auditLogService.record(admin, "UPDATE_ORDER_STATUS", "ORDER", String.valueOf(orderId),
+                            "status=" + updated.getOrderStatus(), request.getRemoteAddr());
                     MAPPER.writeValue(response.getWriter(), Map.of("order", updated));
                 }
                 case "/variant-stock" -> {
                     int variantId = body.path("variantId").asInt(-1);
                     int stockQuantity = body.path("stockQuantity").asInt(0);
                     ProductVariant updated = inventoryService.updateVariantStockByAdmin(variantId, stockQuantity);
+                    auditLogService.record(admin, "UPDATE_VARIANT_STOCK", "VARIANT", String.valueOf(variantId),
+                            "stockQuantity=" + updated.getStockQuantity(), request.getRemoteAddr());
                     MAPPER.writeValue(response.getWriter(), Map.of("variant", updated));
                 }
                 case "/flash-sale" -> {
@@ -105,6 +112,8 @@ public class AdminRealtimeApiServlet extends HttpServlet {
                     if ("end".equalsIgnoreCase(action)) {
                         int flashSaleId = body.path("flashSaleId").asInt(-1);
                         flashSaleService.endFlashSale(flashSaleId);
+                        auditLogService.record(admin, "END_FLASH_SALE", "FLASH_SALE", String.valueOf(flashSaleId),
+                                "Ended flash sale", request.getRemoteAddr());
                         MAPPER.writeValue(response.getWriter(), Map.of("ended", true));
                     } else {
                         String title = body.path("title").asText("");
@@ -113,6 +122,8 @@ public class AdminRealtimeApiServlet extends HttpServlet {
                         double discount = body.path("discountPercent").asDouble(15.0);
                         int duration = body.path("durationMinutes").asInt(60);
                         FlashSale created = flashSaleService.startFlashSale(title, productId, discount, duration);
+                        auditLogService.record(admin, "START_FLASH_SALE", "FLASH_SALE", String.valueOf(created.getFlashSaleId()),
+                                title + " (-" + discount + "%)", request.getRemoteAddr());
                         MAPPER.writeValue(response.getWriter(), Map.of("flashSale", created));
                     }
                 }

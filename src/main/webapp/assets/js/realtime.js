@@ -649,7 +649,8 @@
             a.href = ctx + s.url;
 
             const img = document.createElement("img");
-            img.src = ctx + "/assets/images/" + (s.imageUrl || "men.jpg");
+            const rawImg = s.imageUrl || "men.jpg";
+            img.src = rawImg.startsWith("http") ? rawImg : (rawImg.startsWith("/") ? ctx + rawImg : ctx + "/assets/images/" + rawImg);
             img.alt = s.name || "";
 
             const info = document.createElement("div");

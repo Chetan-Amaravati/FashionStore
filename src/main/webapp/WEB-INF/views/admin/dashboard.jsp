@@ -22,17 +22,7 @@
 <jsp:include page="/WEB-INF/views/partials/navbar.jsp" />
 
 <main class="container admin-live-page" id="admin-live-root">
-    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:24px;">
-        <div>
-            <h2>Admin Live Control Center</h2>
-            <p style="color:#6b7280;font-size:14px;">
-                Signed in as <c:out value="${sessionScope.user.email}" /> · Real-time telemetry &amp; operations
-            </p>
-        </div>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;">
-            <a href="${pageContext.request.contextPath}/products" class="btn btn-gold btn-sm">View Storefront</a>
-        </div>
-    </div>
+    <jsp:include page="/WEB-INF/views/admin/_nav.jsp" />
 
     <!-- KPI Cards -->
     <div class="admin-kpi-grid">

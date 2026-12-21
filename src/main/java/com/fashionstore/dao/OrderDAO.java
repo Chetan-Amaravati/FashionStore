@@ -55,5 +55,7 @@ public interface OrderDAO {
 
     List<Order> getRecentOrders(int limit);
 
+    List<Order> searchOrdersForAdmin(String status, String keyword, int limit);
+
     boolean deleteOrder(int orderId);
 }

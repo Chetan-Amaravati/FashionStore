@@ -155,7 +155,34 @@
     cursor: pointer;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 1200px) {
+    .navbar {
+        padding-left: 24px;
+        padding-right: 24px;
+    }
+
+    .navbar-logo a {
+        font-size: 22px;
+    }
+
+    .navbar-center {
+        gap: 20px;
+    }
+
+    .navbar-right {
+        gap: 12px;
+    }
+
+    .navbar-search input {
+        width: 160px;
+    }
+
+    .navbar-search input:focus {
+        width: 190px;
+    }
+}
+
+@media (max-width: 992px) {
     .navbar {
         padding: 0 20px;
         flex-wrap: wrap;
@@ -174,7 +201,7 @@
         flex-direction: column;
         gap: 16px;
         padding: 20px 0 8px;
-        order: 3;
+        order: 4;
     }
 
     .navbar-center.open {
@@ -184,37 +211,71 @@
     .navbar-right {
         order: 2;
         gap: 12px;
+        margin-left: auto;
+    }
+
+    .navbar-toggle {
+        order: 3;
+        margin-left: 12px;
     }
 
     .navbar-search input {
-        width: 140px;
+        width: 150px;
     }
 
     .navbar-search input:focus {
-        width: 160px;
+        width: 170px;
     }
 
     .navbar-auth .btn-nav-gold {
         padding: 6px 16px;
     }
-	/* ========== PROFILE ICON ========== */
-	
-	.profile-icon-link{
-	    display:flex;
-	    align-items:center;
-	    justify-content:center;
-	    text-decoration:none;
-	    margin-right:14px;
-	}
-	
-	.profile-icon{
-	    font-size:22px;
-	    color:#fff;
-	    transition:0.3s ease;
-	}
-	
-	.profile-icon-link:hover .profile-icon{
-	    color:var(--gold);
-	    transform:scale(1.08);
-	}
+}
+
+@media (max-width: 640px) {
+    .navbar {
+        gap: 8px;
+    }
+
+    .navbar-logo a {
+        font-size: 20px;
+    }
+
+    .navbar-right {
+        gap: 8px;
+    }
+
+    .navbar-search,
+    #rt-status-indicator,
+    .profile-icon-link {
+        display: none;
+    }
+
+    .navbar-auth a:not(.btn-nav-gold),
+    .navbar-auth .btn-nav-gold {
+        font-size: 11px;
+    }
+
+    .navbar-auth .btn-nav-gold {
+        padding: 6px 12px;
+    }
+}
+
+/* ========== PROFILE ICON ========== */
+.profile-icon-link {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+}
+
+.profile-icon {
+    font-size: 22px;
+    color: #fff;
+    transition: 0.3s ease;
+}
+
+.profile-icon-link:hover .profile-icon {
+    color: var(--gold);
+    transform: scale(1.08);
 }

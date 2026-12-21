@@ -56,4 +56,8 @@ public class ProductImage {
     public void setPrimary(boolean primary) {
         this.primary = primary;
     }
+
+    public String getImagePath() {
+        return com.fashionstore.util.ImageStorageUtil.resolveDisplayPath(imageUrl);
+    }
 }

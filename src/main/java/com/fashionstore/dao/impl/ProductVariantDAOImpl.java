@@ -283,6 +283,37 @@ public class ProductVariantDAOImpl implements ProductVariantDAO {
         }
     }
 
+    @Override
+    public ProductVariant upsertVariant(int productId, int sizeId, int colorId, int stockQuantity) {
+        String sql = "INSERT INTO product_variants(product_id, size_id, color_id, stock_quantity) VALUES (?, ?, ?, ?) "
+                   + "ON DUPLICATE KEY UPDATE stock_quantity = VALUES(stock_quantity)";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, productId);
+            ps.setInt(2, sizeId);
+            ps.setInt(3, colorId);
+            ps.setInt(4, Math.max(0, stockQuantity));
+            ps.executeUpdate();
+            return getVariant(productId, sizeId, colorId);
+        } catch (SQLException e) {
+            log.error("Failed to upsert variant productId={} sizeId={} colorId={}", productId, sizeId, colorId, e);
+            throw new DataAccessException("Failed to save product variant", e);
+        }
+    }
+
+    @Override
+    public boolean deleteVariant(int variantId) {
+        String sql = "DELETE FROM product_variants WHERE variant_id = ?";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, variantId);
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            log.error("Failed to delete variantId={}", variantId, e);
+            throw new DataAccessException("Cannot delete variant linked to existing orders or carts", e);
+        }
+    }
+
     private ProductVariant extractVariant(ResultSet rs) throws SQLException {
         ProductVariant v = new ProductVariant();
         v.setVariantId(rs.getInt("variant_id"));

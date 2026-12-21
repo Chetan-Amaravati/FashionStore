@@ -99,4 +99,8 @@ public class WishlistItem {
         String safeSlug = (productSlug != null && !productSlug.isBlank()) ? productSlug : "item";
         return "/product/" + productId + "-" + safeSlug;
     }
+
+    public String getImagePath() {
+        return com.fashionstore.util.ImageStorageUtil.resolveDisplayPath(imageUrl);
+    }
 }

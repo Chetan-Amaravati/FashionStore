@@ -11,6 +11,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -75,6 +76,40 @@ public class ColorDAOImpl implements ColorDAO {
         } catch (SQLException e) {
             log.error("Failed to fetch colorName={}", colorName, e);
             throw new DataAccessException("Failed to load color by name", e);
+        }
+    }
+
+    @Override
+    public Color create(String colorName, String hexCode) {
+        String sql = "INSERT INTO colors(color_name, hex_code) VALUES (?, ?)";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+            ps.setString(1, colorName);
+            ps.setString(2, hexCode);
+            ps.executeUpdate();
+            int id = 0;
+            try (ResultSet keys = ps.getGeneratedKeys()) {
+                if (keys.next()) {
+                    id = keys.getInt(1);
+                }
+            }
+            return new Color(id, colorName, hexCode);
+        } catch (SQLException e) {
+            log.error("Failed to create color={}", colorName, e);
+            throw new DataAccessException("Failed to create color (may already exist)", e);
+        }
+    }
+
+    @Override
+    public boolean delete(int colorId) {
+        String sql = "DELETE FROM colors WHERE color_id = ?";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, colorId);
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            log.error("Failed to delete colorId={}", colorId, e);
+            throw new DataAccessException("Cannot delete color referenced by product variants", e);
         }
     }
 }

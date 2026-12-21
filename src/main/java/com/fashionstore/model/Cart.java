@@ -141,4 +141,8 @@ public class Cart {
     public void setAvailableStock(int availableStock) {
         this.availableStock = availableStock;
     }
+
+    public String getImagePath() {
+        return com.fashionstore.util.ImageStorageUtil.resolveDisplayPath(imageUrl);
+    }
 }

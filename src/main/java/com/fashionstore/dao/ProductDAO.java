@@ -55,4 +55,14 @@ public interface ProductDAO {
     List<Product> suggestProducts(String query, int limit);
 
     boolean productExists(int productId);
+
+    List<Product> getAllProductsForAdmin();
+
+    Product createProduct(Product product);
+
+    boolean updateProduct(Product product);
+
+    boolean setProductActive(int productId, boolean active);
+
+    void replacePrimaryImage(int productId, String imageUrl, String altText);
 }

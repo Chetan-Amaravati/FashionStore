@@ -13,6 +13,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -335,6 +336,110 @@ public class ProductDAOImpl implements ProductDAO {
         } catch (SQLException e) {
             log.error("Failed to check productExists productId={}", productId, e);
             throw new DataAccessException("Failed to check product existence", e);
+        }
+    }
+
+    @Override
+    public List<Product> getAllProductsForAdmin() {
+        String sql = BASE_SELECT + "ORDER BY p.product_id DESC";
+        List<Product> list = new ArrayList<>();
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                list.add(extractProduct(rs));
+            }
+            return list;
+        } catch (SQLException e) {
+            log.error("Failed to fetch admin products", e);
+            throw new DataAccessException("Failed to fetch admin products", e);
+        }
+    }
+
+    @Override
+    public Product createProduct(Product product) {
+        String sql = "INSERT INTO products(name, slug, description, price, category_id, image_url, featured, active) "
+                   + "VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+            ps.setString(1, product.getName());
+            ps.setString(2, product.getSlug());
+            ps.setString(3, product.getDescription());
+            ps.setDouble(4, product.getPrice());
+            ps.setInt(5, product.getCategoryId());
+            ps.setString(6, product.getImageUrl());
+            ps.setBoolean(7, product.isFeatured());
+            ps.setBoolean(8, product.isActive());
+            ps.executeUpdate();
+            try (ResultSet keys = ps.getGeneratedKeys()) {
+                if (keys.next()) {
+                    product.setProductId(keys.getInt(1));
+                }
+            }
+            if (product.getImageUrl() != null && !product.getImageUrl().isBlank()) {
+                replacePrimaryImage(product.getProductId(), product.getImageUrl(), product.getName());
+            }
+            return getProductById(product.getProductId());
+        } catch (SQLException e) {
+            log.error("Failed to create product name={}", product.getName(), e);
+            throw new DataAccessException("Failed to create product", e);
+        }
+    }
+
+    @Override
+    public boolean updateProduct(Product product) {
+        String sql = "UPDATE products SET name = ?, slug = ?, description = ?, price = ?, "
+                   + "category_id = ?, image_url = ?, featured = ?, active = ? WHERE product_id = ?";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, product.getName());
+            ps.setString(2, product.getSlug());
+            ps.setString(3, product.getDescription());
+            ps.setDouble(4, product.getPrice());
+            ps.setInt(5, product.getCategoryId());
+            ps.setString(6, product.getImageUrl());
+            ps.setBoolean(7, product.isFeatured());
+            ps.setBoolean(8, product.isActive());
+            ps.setInt(9, product.getProductId());
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            log.error("Failed to update productId={}", product.getProductId(), e);
+            throw new DataAccessException("Failed to update product", e);
+        }
+    }
+
+    @Override
+    public boolean setProductActive(int productId, boolean active) {
+        String sql = "UPDATE products SET active = ? WHERE product_id = ?";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setBoolean(1, active);
+            ps.setInt(2, productId);
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            log.error("Failed to toggle product active state productId={}", productId, e);
+            throw new DataAccessException("Failed to toggle product active state", e);
+        }
+    }
+
+    @Override
+    public void replacePrimaryImage(int productId, String imageUrl, String altText) {
+        String clearPrimary = "UPDATE product_images SET is_primary = FALSE WHERE product_id = ?";
+        String insertPrimary = "INSERT INTO product_images(product_id, image_url, alt_text, sort_order, is_primary) VALUES (?, ?, ?, 0, TRUE)";
+        try (Connection conn = dataSource.getConnection()) {
+            try (PreparedStatement ps1 = conn.prepareStatement(clearPrimary)) {
+                ps1.setInt(1, productId);
+                ps1.executeUpdate();
+            }
+            try (PreparedStatement ps2 = conn.prepareStatement(insertPrimary)) {
+                ps2.setInt(1, productId);
+                ps2.setString(2, imageUrl);
+                ps2.setString(3, altText);
+                ps2.executeUpdate();
+            }
+        } catch (SQLException e) {
+            log.error("Failed to update primary image for productId={}", productId, e);
+            throw new DataAccessException("Failed to update product image gallery", e);
         }
     }
 

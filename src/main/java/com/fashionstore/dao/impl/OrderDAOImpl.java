@@ -468,6 +468,42 @@ public class OrderDAOImpl implements OrderDAO {
     }
 
     @Override
+    public List<Order> searchOrdersForAdmin(String status, String keyword, int limit) {
+        StringBuilder sql = new StringBuilder("SELECT ").append(ORDER_COLUMNS).append(" FROM orders WHERE 1=1");
+        List<Object> params = new ArrayList<>();
+        if (status != null && !status.isBlank()) {
+            sql.append(" AND order_status = ?");
+            params.add(status.trim().toUpperCase());
+        }
+        if (keyword != null && !keyword.isBlank()) {
+            String k = keyword.trim();
+            sql.append(" AND (CAST(order_id AS CHAR) = ? OR LOWER(shipping_name) LIKE ? OR shipping_phone LIKE ?)");
+            params.add(k.replace("#", ""));
+            params.add("%" + k.toLowerCase() + "%");
+            params.add("%" + k + "%");
+        }
+        sql.append(" ORDER BY created_at DESC, order_id DESC LIMIT ?");
+        params.add(Math.max(1, Math.min(500, limit)));
+
+        List<Order> list = new ArrayList<>();
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql.toString())) {
+            for (int i = 0; i < params.size(); i++) {
+                ps.setObject(i + 1, params.get(i));
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    list.add(extractOrder(rs));
+                }
+            }
+            return list;
+        } catch (SQLException e) {
+            log.error("Failed to search orders for admin", e);
+            throw new DataAccessException("Failed to search orders", e);
+        }
+    }
+
+    @Override
     public boolean deleteOrder(int orderId) {
         String sql = "DELETE FROM orders WHERE order_id = ?";
         try (Connection conn = dataSource.getConnection();

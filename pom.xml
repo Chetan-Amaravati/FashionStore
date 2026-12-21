@@ -124,11 +124,16 @@
             <version>2.0.3</version>
         </dependency>
 
-        <!-- PDF Invoices & Razorpay Payments -->
+        <!-- PDF Invoices, CSV & Razorpay Payments -->
         <dependency>
             <groupId>com.github.librepdf</groupId>
             <artifactId>openpdf</artifactId>
             <version>2.0.3</version>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.commons</groupId>
+            <artifactId>commons-csv</artifactId>
+            <version>1.12.0</version>
         </dependency>
         <dependency>
             <groupId>com.razorpay</groupId>

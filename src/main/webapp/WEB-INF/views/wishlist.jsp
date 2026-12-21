@@ -28,7 +28,7 @@
                 <c:forEach var="w" items="${wishlistItems}">
                     <div class="product-card" style="display:flex;flex-direction:column;">
                         <a href="${pageContext.request.contextPath}${w.seoPath}" class="card-img">
-                            <img src="${pageContext.request.contextPath}/assets/images/${fn:escapeXml(w.imageUrl)}"
+                            <img src="${fn:startsWith(w.imagePath, 'http') ? fn:escapeXml(w.imagePath) : pageContext.request.contextPath.concat(fn:escapeXml(w.imagePath))}"
                                  alt="${fn:escapeXml(w.productName)}" />
                         </a>
                         <div class="card-body" style="display:flex;flex-direction:column;flex:1;justify-content:space-between;">

@@ -37,4 +37,8 @@ public interface ProductVariantDAO {
     List<Integer> getAvailableSizes(int productId);
 
     List<Integer> getAvailableColors(int productId);
+
+    ProductVariant upsertVariant(int productId, int sizeId, int colorId, int stockQuantity);
+
+    boolean deleteVariant(int variantId);
 }

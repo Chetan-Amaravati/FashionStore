@@ -3,6 +3,7 @@ package com.fashionstore.dao;
 import com.fashionstore.model.User;
 
 import java.sql.Timestamp;
+import java.util.List;
 
 public interface UserDAO {
 
@@ -27,4 +28,8 @@ public interface UserDAO {
     void resetFailedLogins(int userId);
 
     boolean emailExists(String email);
+
+    List<User> listAllUsers(String keyword, int limit);
+
+    boolean updateRoleAndStatus(int userId, String role, boolean enabled);
 }

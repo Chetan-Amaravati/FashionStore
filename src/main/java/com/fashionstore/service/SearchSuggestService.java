@@ -36,7 +36,7 @@ public class SearchSuggestService {
             item.put("category", p.getCategoryName());
             item.put("price", effectivePrice);
             item.put("originalPrice", p.getPrice());
-            item.put("imageUrl", p.getImageUrl());
+            item.put("imageUrl", p.getImagePath());
             item.put("url", p.getSeoPath());
             item.put("inStock", p.getTotalStock() > 0);
             return item;

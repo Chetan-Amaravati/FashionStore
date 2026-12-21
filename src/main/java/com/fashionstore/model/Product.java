@@ -165,4 +165,12 @@ public class Product {
         String safeSlug = (slug != null && !slug.isBlank()) ? slug : "item";
         return "/product/" + productId + "-" + safeSlug;
     }
+
+    public String getImagePath() {
+        return com.fashionstore.util.ImageStorageUtil.resolveDisplayPath(imageUrl);
+    }
+
+    public String getThumbnailPath() {
+        return com.fashionstore.util.ImageStorageUtil.thumbnailPathFor(getImagePath());
+    }
 }

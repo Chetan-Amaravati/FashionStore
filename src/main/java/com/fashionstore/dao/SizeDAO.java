@@ -12,4 +12,8 @@ public interface SizeDAO {
     Optional<Size> getSizeById(int sizeId);
 
     Optional<Size> getSizeByName(String sizeName);
+
+    Size create(String sizeName);
+
+    boolean delete(int sizeId);
 }
