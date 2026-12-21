@@ -30,4 +30,8 @@ public interface CartDAO {
     boolean clearCartInTransaction(Connection conn, int userId);
 
     boolean itemExistsInCart(int userId, int productId);
+
+    List<Integer> findUserIdsHoldingVariant(int variantId);
+
+    List<Integer> findUserIdsHoldingProduct(int productId);
 }

@@ -33,13 +33,15 @@ public final class DataSourceProvider {
         config.setMaxLifetime(1_200_000L);
         config.setLeakDetectionThreshold(15_000L);
         config.setConnectionTestQuery("SELECT 1");
+        config.setConnectionInitSql("SET time_zone = '+00:00'");
 
-        // Recommended MySQL prepared-statement caching properties
+        // Recommended MySQL prepared-statement caching & timezone consistency properties
         config.addDataSourceProperty("cachePrepStmts", "true");
         config.addDataSourceProperty("prepStmtCacheSize", "250");
         config.addDataSourceProperty("prepStmtCacheSqlLimit", "2048");
         config.addDataSourceProperty("useServerPrepStmts", "true");
         config.addDataSourceProperty("rewriteBatchedStatements", "true");
+        config.addDataSourceProperty("connectionTimeZone", "+00:00");
 
         this.dataSource = new HikariDataSource(config);
         log.info("Initialized HikariCP pool '{}' (maxPoolSize={})", config.getPoolName(), maxPoolSize);

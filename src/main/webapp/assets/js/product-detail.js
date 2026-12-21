@@ -164,9 +164,74 @@
                     addBtn.textContent = "Add to Bag";
                 }
             }
+
+            const bisBox = document.getElementById("back-in-stock-box");
+            const bisVariantInput = document.getElementById("bis-variant-id");
+            if (bisBox) {
+                bisBox.style.display = stock <= 0 ? "block" : "none";
+            }
+            if (bisVariantInput) {
+                bisVariantInput.value = String(match.variantId);
+            }
+        }
+
+        function initBackInStockForm() {
+            const bisForm = document.getElementById("back-in-stock-form");
+            if (!bisForm || !window.FashionStore) return;
+            const { getContextPath, apiFetch, showToast } = window.FashionStore;
+            bisForm.addEventListener("submit", async (e) => {
+                e.preventDefault();
+                const variantId = Number(document.getElementById("bis-variant-id")?.value);
+                const email = document.getElementById("bis-email")?.value || "";
+                try {
+                    const res = await apiFetch(getContextPath() + "/api/stock-alerts", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ variantId, email })
+                    });
+                    showToast(res.message || "Subscribed to restock alert!", "success");
+                } catch (err) {
+                    showToast(err.message || "Could not subscribe", "error");
+                }
+            });
+        }
+
+        function initRealtimeListeners() {
+            if (!window.FashionRealtime) return;
+            const pid = Number(root.dataset.productId);
+            window.FashionRealtime.on("STOCK_UPDATE", (payload) => {
+                if (Number(payload.productId) !== pid) return;
+                const v = variants.find((item) => Number(item.variantId) === Number(payload.variantId));
+                if (v) {
+                    v.stockQuantity = Number(payload.stockQuantity);
+                    renderOptions();
+                    updateSelection();
+                    if (window.FashionStore && Number(root.dataset.activeVariantId) === Number(payload.variantId)) {
+                        window.FashionStore.showToast(
+                            v.stockQuantity <= 0
+                                ? "This variant just went out of stock!"
+                                : "Live stock updated: " + v.stockQuantity + " left",
+                            v.stockQuantity <= 0 ? "error" : "success"
+                        );
+                    }
+                }
+            });
+            window.FashionRealtime.on("PRODUCT_PRESENCE", (payload) => {
+                if (Number(payload.productId) !== pid) return;
+                const viewersEl = document.getElementById("live-viewers-count");
+                if (viewersEl && typeof payload.activeViewers === "number") {
+                    viewersEl.textContent = String(Math.max(1, payload.activeViewers));
+                }
+                const boughtEl = document.getElementById("live-bought-24h");
+                if (boughtEl && typeof payload.bought24h === "number") {
+                    boughtEl.textContent = String(payload.bought24h);
+                }
+            });
         }
 
         renderOptions();
         updateSelection();
+        initBackInStockForm();
+        initRealtimeListeners();
     });
 })();

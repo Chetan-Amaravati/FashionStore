@@ -37,7 +37,7 @@
                 </thead>
                 <tbody>
                 <c:forEach var="ord" items="${orders}">
-                    <tr>
+                    <tr data-order-id="${ord.orderId}">
                         <td data-label="Order #"><strong>#<c:out value="${ord.orderId}" /></strong></td>
                         <td data-label="Date"><fmt:formatDate value="${ord.createdAt}" pattern="dd MMM yyyy HH:mm" /></td>
                         <td data-label="Status">

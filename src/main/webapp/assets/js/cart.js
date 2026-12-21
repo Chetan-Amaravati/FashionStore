@@ -90,5 +90,34 @@
                 mutateCart("/api/cart/remove", { cartId });
             }
         });
+
+        document.addEventListener("fs:cart-sync", async (e) => {
+            try {
+                const res = await apiFetch(getContextPath() + "/api/cart");
+                updateCartBadge(res.itemCount);
+                const currentCount = document.querySelectorAll("tr[data-cart-id]").length;
+                if (!res.items || res.items.length === 0 || res.items.length !== currentCount) {
+                    window.location.reload();
+                    return;
+                }
+                const byId = new Map(res.items.map((item) => [item.cartId, item]));
+                document.querySelectorAll("tr[data-cart-id]").forEach((row) => {
+                    const item = byId.get(Number(row.dataset.cartId));
+                    if (!item) return;
+                    const qtyVal = row.querySelector(".js-qty-value");
+                    const subEl = row.querySelector(".js-line-subtotal");
+                    if (qtyVal) qtyVal.textContent = String(item.quantity);
+                    if (subEl) subEl.textContent = formatInr(item.price * item.quantity);
+                });
+                const subEl = document.getElementById("summary-subtotal");
+                const taxEl = document.getElementById("summary-tax");
+                const shipEl = document.getElementById("summary-shipping");
+                const totalEl = document.getElementById("summary-total");
+                if (subEl) subEl.textContent = formatInr(res.subtotal);
+                if (taxEl) taxEl.textContent = formatInr(res.tax);
+                if (shipEl) shipEl.textContent = Number(res.shipping) === 0 ? "FREE" : formatInr(res.shipping);
+                if (totalEl) totalEl.textContent = formatInr(res.total);
+            } catch (err) { /* ignore */ }
+        });
     });
 })();

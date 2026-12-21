@@ -197,6 +197,55 @@ public class ProductVariantDAOImpl implements ProductVariantDAO {
     }
 
     @Override
+    public int countLowStockVariants(int threshold) {
+        String sql = "SELECT COUNT(*) FROM product_variants WHERE stock_quantity <= ?";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, threshold);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getInt(1) : 0;
+            }
+        } catch (SQLException e) {
+            log.error("Failed to count low stock variants", e);
+            throw new DataAccessException("Failed to count low stock variants", e);
+        }
+    }
+
+    @Override
+    public List<ProductVariant> getLowStockVariants(int threshold, int limit) {
+        String sql = BASE_SELECT + "WHERE pv.stock_quantity <= ? ORDER BY pv.stock_quantity ASC, pv.variant_id ASC LIMIT ?";
+        List<ProductVariant> list = new ArrayList<>();
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, threshold);
+            ps.setInt(2, Math.max(1, limit));
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    list.add(extractVariant(rs));
+                }
+            }
+            return list;
+        } catch (SQLException e) {
+            log.error("Failed to fetch low stock variants", e);
+            throw new DataAccessException("Failed to fetch low stock variants", e);
+        }
+    }
+
+    @Override
+    public boolean setStockQuantity(int variantId, int newQuantity) {
+        String sql = "UPDATE product_variants SET stock_quantity = ? WHERE variant_id = ?";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, Math.max(0, newQuantity));
+            ps.setInt(2, variantId);
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            log.error("Failed to set stockQuantity={} for variantId={}", newQuantity, variantId, e);
+            throw new DataAccessException("Failed to update variant stock", e);
+        }
+    }
+
+    @Override
     public List<Integer> getAvailableSizes(int productId) {
         String sql = "SELECT DISTINCT size_id FROM product_variants WHERE product_id = ? AND stock_quantity > 0 ORDER BY size_id ASC";
         List<Integer> list = new ArrayList<>();

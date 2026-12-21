@@ -267,6 +267,63 @@ public class ProductDAOImpl implements ProductDAO {
     }
 
     @Override
+    public List<Product> suggestProducts(String query, int limit) {
+        if (query == null || query.isBlank()) {
+            return List.of();
+        }
+        String clean = query.trim();
+        String likeParam = "%" + escapeLike(clean.toLowerCase()) + "%";
+        String tokens = clean.replaceAll("[^a-zA-Z0-9 ]", " ").trim();
+        boolean useFulltext = tokens.length() >= 3;
+
+        String sql;
+        if (useFulltext) {
+            sql = BASE_SELECT
+                + "WHERE p.active = TRUE AND (MATCH(p.name, p.description) AGAINST (? IN BOOLEAN MODE) "
+                + "OR LOWER(p.name) LIKE ?) "
+                + "ORDER BY MATCH(p.name, p.description) AGAINST (? IN BOOLEAN MODE) DESC, p.total_sold DESC LIMIT ?";
+        } else {
+            sql = BASE_SELECT
+                + "WHERE p.active = TRUE AND LOWER(p.name) LIKE ? "
+                + "ORDER BY p.total_sold DESC, p.product_id ASC LIMIT ?";
+        }
+
+        List<Product> list = new ArrayList<>();
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            if (useFulltext) {
+                String booleanExpr = buildBooleanQuery(tokens);
+                ps.setString(1, booleanExpr);
+                ps.setString(2, likeParam);
+                ps.setString(3, booleanExpr);
+                ps.setInt(4, Math.max(1, limit));
+            } else {
+                ps.setString(1, likeParam);
+                ps.setInt(2, Math.max(1, limit));
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    list.add(extractProduct(rs));
+                }
+            }
+            return list;
+        } catch (SQLException e) {
+            log.error("Failed to suggest products for query={}", query, e);
+            throw new DataAccessException("Failed to fetch search suggestions", e);
+        }
+    }
+
+    private static String buildBooleanQuery(String tokens) {
+        StringBuilder sb = new StringBuilder();
+        for (String part : tokens.split("\\s+")) {
+            if (!part.isBlank()) {
+                sb.append('+').append(part).append("* ");
+            }
+        }
+        return sb.toString().trim();
+    }
+
+    @Override
     public boolean productExists(int productId) {
         String sql = "SELECT 1 FROM products WHERE product_id = ? LIMIT 1";
         try (Connection conn = dataSource.getConnection();

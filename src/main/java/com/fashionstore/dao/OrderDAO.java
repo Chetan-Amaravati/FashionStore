@@ -47,5 +47,13 @@ public interface OrderDAO {
 
     boolean hasUserPurchasedProduct(int userId, int productId);
 
+    int countBoughtLast24Hours(int productId);
+
+    int countOrdersToday();
+
+    double sumRevenueToday();
+
+    List<Order> getRecentOrders(int limit);
+
     boolean deleteOrder(int orderId);
 }

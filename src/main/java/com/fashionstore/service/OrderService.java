@@ -3,6 +3,7 @@ package com.fashionstore.service;
 import com.fashionstore.dao.AddressDAO;
 import com.fashionstore.dao.CartDAO;
 import com.fashionstore.dao.CouponDAO;
+import com.fashionstore.dao.FlashSaleDAO;
 import com.fashionstore.dao.OrderDAO;
 import com.fashionstore.dao.ProductDAO;
 import com.fashionstore.dao.ProductVariantDAO;
@@ -17,6 +18,7 @@ import com.fashionstore.exception.ValidationException;
 import com.fashionstore.model.Address;
 import com.fashionstore.model.Cart;
 import com.fashionstore.model.Coupon;
+import com.fashionstore.model.FlashSale;
 import com.fashionstore.model.Order;
 import com.fashionstore.model.OrderItem;
 import com.fashionstore.model.OrderStatusHistory;
@@ -24,6 +26,8 @@ import com.fashionstore.model.Product;
 import com.fashionstore.model.ProductVariant;
 import com.fashionstore.model.User;
 import com.fashionstore.util.ValidationUtil;
+import com.fashionstore.websocket.RealtimeEvent;
+import com.fashionstore.websocket.RealtimeEventService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -34,6 +38,7 @@ import java.sql.SQLIntegrityConstraintViolationException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -43,7 +48,8 @@ import java.util.UUID;
 
 /**
  * Transactional, idempotent checkout with row-level inventory locking (SELECT ... FOR UPDATE),
- * pricing/tax/shipping/coupon calculation, order lifecycle transitions, and cancellation stock restoration.
+ * flash-sale aware pricing, tax/shipping/coupon calculation, order lifecycle transitions,
+ * cancellation stock restoration, and real-time event emission.
  */
 public class OrderService {
 
@@ -64,6 +70,10 @@ public class OrderService {
     private final AddressDAO addressDAO;
     private final CouponDAO couponDAO;
     private final UserDAO userDAO;
+    private final FlashSaleDAO flashSaleDAO;
+    private final NotificationService notificationService;
+    private final BackInStockService backInStockService;
+    private final RealtimeEventService eventService;
 
     public OrderService(DataSource dataSource,
                         OrderDAO orderDAO,
@@ -73,6 +83,22 @@ public class OrderService {
                         AddressDAO addressDAO,
                         CouponDAO couponDAO,
                         UserDAO userDAO) {
+        this(dataSource, orderDAO, cartDAO, productDAO, variantDAO, addressDAO, couponDAO, userDAO,
+                null, null, null, null);
+    }
+
+    public OrderService(DataSource dataSource,
+                        OrderDAO orderDAO,
+                        CartDAO cartDAO,
+                        ProductDAO productDAO,
+                        ProductVariantDAO variantDAO,
+                        AddressDAO addressDAO,
+                        CouponDAO couponDAO,
+                        UserDAO userDAO,
+                        FlashSaleDAO flashSaleDAO,
+                        NotificationService notificationService,
+                        BackInStockService backInStockService,
+                        RealtimeEventService eventService) {
         this.dataSource = Objects.requireNonNull(dataSource, "dataSource must not be null");
         this.orderDAO = Objects.requireNonNull(orderDAO, "orderDAO must not be null");
         this.cartDAO = Objects.requireNonNull(cartDAO, "cartDAO must not be null");
@@ -81,6 +107,10 @@ public class OrderService {
         this.addressDAO = Objects.requireNonNull(addressDAO, "addressDAO must not be null");
         this.couponDAO = Objects.requireNonNull(couponDAO, "couponDAO must not be null");
         this.userDAO = Objects.requireNonNull(userDAO, "userDAO must not be null");
+        this.flashSaleDAO = flashSaleDAO;
+        this.notificationService = notificationService;
+        this.backInStockService = backInStockService;
+        this.eventService = eventService;
     }
 
     public int checkoutFromCart(int userId) {
@@ -102,9 +132,11 @@ public class OrderService {
     }
 
     public CheckoutSummary calculateSummary(List<Cart> cartItems, String shippingMethod, String couponCode) {
+        List<FlashSale> activeSales = flashSaleDAO != null ? flashSaleDAO.getActiveFlashSales() : List.of();
         double subtotal = 0.0;
         for (Cart c : cartItems) {
-            subtotal += c.getPrice() * c.getQuantity();
+            double effectiveUnitPrice = applyBestFlashDiscount(c.getProductId(), c.getPrice(), activeSales);
+            subtotal += effectiveUnitPrice * c.getQuantity();
         }
         subtotal = round2(subtotal);
 
@@ -154,6 +186,10 @@ public class OrderService {
         String shippingMethod = "EXPRESS".equalsIgnoreCase(request.shippingMethod()) ? "EXPRESS" : "STANDARD";
         String paymentMethod = "RAZORPAY".equalsIgnoreCase(request.paymentMethod()) ? "RAZORPAY" : "COD";
         String cleanCoupon = ValidationUtil.trimToNull(request.couponCode());
+        List<FlashSale> activeSales = flashSaleDAO != null ? flashSaleDAO.getActiveFlashSales() : List.of();
+
+        List<ProductVariant> changedVariants = new ArrayList<>();
+        Order createdOrder;
 
         try (Connection conn = dataSource.getConnection()) {
             boolean prevAutoCommit = conn.getAutoCommit();
@@ -188,17 +224,24 @@ public class OrderService {
                     }
                     orderDAO.incrementProductSoldInTransaction(conn, product.getProductId(), cart.getQuantity());
 
+                    ProductVariant afterPv = new ProductVariant(
+                            pv.getVariantId(), pv.getProductId(), pv.getSizeId(), pv.getColorId(),
+                            pv.getStockQuantity() - cart.getQuantity());
+                    changedVariants.add(afterPv);
+
+                    double unitPrice = applyBestFlashDiscount(product.getProductId(), product.getPrice(), activeSales);
+
                     OrderItem oi = new OrderItem();
                     oi.setProductId(product.getProductId());
                     oi.setVariantId(pv.getVariantId());
                     oi.setQuantity(cart.getQuantity());
-                    oi.setPrice(product.getPrice());
+                    oi.setPrice(unitPrice);
                     oi.setProductName(product.getName());
                     oi.setSizeName(pv.getSizeName());
                     oi.setColorName(pv.getColorName());
                     orderItems.add(oi);
 
-                    subtotal += product.getPrice() * cart.getQuantity();
+                    subtotal += unitPrice * cart.getQuantity();
                 }
                 subtotal = round2(subtotal);
 
@@ -251,7 +294,7 @@ public class OrderService {
 
                 conn.commit();
                 log.info("Order placed orderId={} userId={} total={} payment={}", orderId, userId, total, paymentMethod);
-                return orderDAO.getOrderById(orderId);
+                createdOrder = orderDAO.getOrderById(orderId);
             } catch (RuntimeException ex) {
                 rollbackQuietly(conn);
                 if (ex.getCause() instanceof SQLIntegrityConstraintViolationException && request.idempotencyKey() != null) {
@@ -268,6 +311,9 @@ public class OrderService {
             log.error("Database failure during checkout for userId={}", userId, e);
             throw new DataAccessException("Checkout failed due to a database error", e);
         }
+
+        emitPostCheckoutEvents(createdOrder, changedVariants);
+        return createdOrder;
     }
 
     public Order cancelOrderByCustomer(int orderId, int userId, String reason) {
@@ -275,6 +321,8 @@ public class OrderService {
         if (note == null) {
             note = "Cancelled by customer";
         }
+        List<RestoredStock> restored = new ArrayList<>();
+        Order cancelled;
         try (Connection conn = dataSource.getConnection()) {
             boolean prev = conn.getAutoCommit();
             conn.setAutoCommit(false);
@@ -296,11 +344,15 @@ public class OrderService {
                         .map(OrderItem::getVariantId)
                         .filter(Objects::nonNull)
                         .toList();
-                variantDAO.lockVariantsForUpdate(conn, variantIds);
+                Map<Integer, ProductVariant> locked = variantDAO.lockVariantsForUpdate(conn, variantIds);
 
                 for (OrderItem item : items) {
                     if (item.getVariantId() != null) {
+                        ProductVariant before = locked.get(item.getVariantId());
+                        int prevQty = before != null ? before.getStockQuantity() : 0;
                         variantDAO.restoreStockInTransaction(conn, item.getVariantId(), item.getQuantity());
+                        restored.add(new RestoredStock(item.getProductId(), item.getVariantId(),
+                                prevQty, prevQty + item.getQuantity()));
                     }
                     orderDAO.incrementProductSoldInTransaction(conn, item.getProductId(), -item.getQuantity());
                 }
@@ -309,7 +361,7 @@ public class OrderService {
                 orderDAO.insertStatusHistoryInTransaction(conn, orderId, "CANCELLED", note, userId);
                 conn.commit();
                 log.info("Order cancelled orderId={} by userId={}", orderId, userId);
-                return orderDAO.getOrderById(orderId);
+                cancelled = orderDAO.getOrderById(orderId);
             } catch (RuntimeException ex) {
                 rollbackQuietly(conn);
                 throw ex;
@@ -320,6 +372,10 @@ public class OrderService {
             log.error("Failed to cancel orderId={}", orderId, e);
             throw new DataAccessException("Failed to cancel order", e);
         }
+
+        emitOrderStatusChanged(cancelled, note);
+        emitRestoredStockEvents(restored);
+        return cancelled;
     }
 
     public Order updateOrderStatusByAdmin(int orderId, String newStatus, String note, int adminUserId) {
@@ -327,6 +383,10 @@ public class OrderService {
         if (!VALID_STATUSES.contains(normalized)) {
             throw new ValidationException("Invalid order status: " + newStatus);
         }
+        String finalNote = (note != null && !note.isBlank()) ? note.trim() : "Status updated to " + normalized;
+        List<RestoredStock> restored = new ArrayList<>();
+        Order updated;
+
         try (Connection conn = dataSource.getConnection()) {
             boolean prev = conn.getAutoCommit();
             conn.setAutoCommit(false);
@@ -345,22 +405,22 @@ public class OrderService {
                             .map(OrderItem::getVariantId)
                             .filter(Objects::nonNull)
                             .toList();
-                    variantDAO.lockVariantsForUpdate(conn, variantIds);
+                    Map<Integer, ProductVariant> locked = variantDAO.lockVariantsForUpdate(conn, variantIds);
                     for (OrderItem item : items) {
                         if (item.getVariantId() != null) {
+                            ProductVariant before = locked.get(item.getVariantId());
+                            int prevQty = before != null ? before.getStockQuantity() : 0;
                             variantDAO.restoreStockInTransaction(conn, item.getVariantId(), item.getQuantity());
+                            restored.add(new RestoredStock(item.getProductId(), item.getVariantId(),
+                                    prevQty, prevQty + item.getQuantity()));
                         }
                         orderDAO.incrementProductSoldInTransaction(conn, item.getProductId(), -item.getQuantity());
                     }
                 }
                 orderDAO.updateOrderStatusInTransaction(conn, orderId, normalized);
-                orderDAO.insertStatusHistoryInTransaction(
-                        conn, orderId, normalized,
-                        note != null && !note.isBlank() ? note.trim() : "Status updated to " + normalized,
-                        adminUserId
-                );
+                orderDAO.insertStatusHistoryInTransaction(conn, orderId, normalized, finalNote, adminUserId);
                 conn.commit();
-                return orderDAO.getOrderById(orderId);
+                updated = orderDAO.getOrderById(orderId);
             } catch (RuntimeException ex) {
                 rollbackQuietly(conn);
                 throw ex;
@@ -371,6 +431,10 @@ public class OrderService {
             log.error("Failed to update status orderId={} status={}", orderId, normalized, e);
             throw new DataAccessException("Failed to update order status", e);
         }
+
+        emitOrderStatusChanged(updated, finalNote);
+        emitRestoredStockEvents(restored);
+        return updated;
     }
 
     public List<Order> getOrdersByUser(int userId) {
@@ -402,6 +466,150 @@ public class OrderService {
 
     public boolean hasUserPurchasedProduct(int userId, int productId) {
         return orderDAO.hasUserPurchasedProduct(userId, productId);
+    }
+
+    public int getBoughtLast24Hours(int productId) {
+        return orderDAO.countBoughtLast24Hours(productId);
+    }
+
+    public int getOrdersTodayCount() {
+        return orderDAO.countOrdersToday();
+    }
+
+    public double getRevenueToday() {
+        return orderDAO.sumRevenueToday();
+    }
+
+    public List<Order> getRecentOrders(int limit) {
+        return orderDAO.getRecentOrders(limit);
+    }
+
+    private void emitPostCheckoutEvents(Order order, List<ProductVariant> changedVariants) {
+        if (eventService == null || order == null) {
+            return;
+        }
+        eventService.publish(RealtimeEvent.of("CART_SYNC", "user:" + order.getUserId(), Map.of(
+                "reason", "CHECKOUT_COMPLETED",
+                "itemCount", 0
+        )));
+
+        if (notificationService != null) {
+            notificationService.notifyUser(
+                    order.getUserId(),
+                    "ORDER_UPDATE",
+                    "Order #" + order.getOrderId() + " Placed",
+                    String.format("Your order of ₹%.2f has been received.", order.getTotalAmount()),
+                    "/orders/" + order.getOrderId()
+            );
+        }
+
+        for (ProductVariant pv : changedVariants) {
+            int totalStock = variantDAO.getTotalStockForProduct(pv.getProductId());
+            Map<String, Object> stockPayload = Map.of(
+                    "productId", pv.getProductId(),
+                    "variantId", pv.getVariantId(),
+                    "stockQuantity", pv.getStockQuantity(),
+                    "totalStock", totalStock
+            );
+            eventService.publish(RealtimeEvent.of("STOCK_UPDATE", "product:" + pv.getProductId(), stockPayload));
+            eventService.publish(RealtimeEvent.of("STOCK_UPDATE", "global", stockPayload));
+            eventService.publish(RealtimeEvent.of("PRODUCT_PRESENCE", "product:" + pv.getProductId(), Map.of(
+                    "productId", pv.getProductId(),
+                    "bought24h", orderDAO.countBoughtLast24Hours(pv.getProductId())
+            )));
+
+            for (Integer affectedUserId : cartDAO.findUserIdsHoldingVariant(pv.getVariantId())) {
+                if (pv.getStockQuantity() <= 5) {
+                    Map<String, Object> warnPayload = new LinkedHashMap<>();
+                    warnPayload.put("reason", "STOCK_CHANGED");
+                    warnPayload.put("variantId", pv.getVariantId());
+                    warnPayload.put("availableStock", pv.getStockQuantity());
+                    warnPayload.put("warning", pv.getStockQuantity() == 0
+                            ? "An item in your bag just sold out."
+                            : "Only " + pv.getStockQuantity() + " left for an item in your bag!");
+                    eventService.publish(RealtimeEvent.of("CART_SYNC", "user:" + affectedUserId, warnPayload));
+                }
+            }
+        }
+
+        Map<String, Object> adminPayload = new LinkedHashMap<>();
+        adminPayload.put("event", "NEW_ORDER");
+        adminPayload.put("orderId", order.getOrderId());
+        adminPayload.put("customerName", order.getShippingName());
+        adminPayload.put("totalAmount", order.getTotalAmount());
+        adminPayload.put("orderStatus", order.getOrderStatus());
+        adminPayload.put("paymentMethod", order.getPaymentMethod());
+        adminPayload.put("ordersToday", orderDAO.countOrdersToday());
+        adminPayload.put("revenueToday", orderDAO.sumRevenueToday());
+        adminPayload.put("lowStockCount", variantDAO.countLowStockVariants(5));
+        eventService.publish(RealtimeEvent.of("ADMIN_DASHBOARD", "admin", adminPayload));
+    }
+
+    private void emitOrderStatusChanged(Order order, String note) {
+        if (eventService == null || order == null) {
+            return;
+        }
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("orderId", order.getOrderId());
+        payload.put("status", order.getOrderStatus());
+        payload.put("note", note);
+        payload.put("cancellable", order.isCancellable());
+        payload.put("timestampMs", System.currentTimeMillis());
+
+        eventService.publish(RealtimeEvent.of("ORDER_STATUS", "order:" + order.getOrderId(), payload));
+        eventService.publish(RealtimeEvent.of("ORDER_STATUS", "user:" + order.getUserId(), payload));
+        eventService.publish(RealtimeEvent.of("ORDER_STATUS", "admin", payload));
+
+        if (notificationService != null) {
+            notificationService.notifyUser(
+                    order.getUserId(),
+                    "ORDER_UPDATE",
+                    "Order #" + order.getOrderId() + ": " + order.getOrderStatus(),
+                    note,
+                    "/orders/" + order.getOrderId()
+            );
+        }
+
+        eventService.publish(RealtimeEvent.of("ADMIN_DASHBOARD", "admin", Map.of(
+                "event", "ORDER_STATUS_UPDATED",
+                "orderId", order.getOrderId(),
+                "orderStatus", order.getOrderStatus(),
+                "ordersToday", orderDAO.countOrdersToday(),
+                "revenueToday", orderDAO.sumRevenueToday(),
+                "lowStockCount", variantDAO.countLowStockVariants(5)
+        )));
+    }
+
+    private void emitRestoredStockEvents(List<RestoredStock> restored) {
+        for (RestoredStock r : restored) {
+            if (eventService != null) {
+                int totalStock = variantDAO.getTotalStockForProduct(r.productId());
+                Map<String, Object> payload = Map.of(
+                        "productId", r.productId(),
+                        "variantId", r.variantId(),
+                        "stockQuantity", r.newQty(),
+                        "totalStock", totalStock
+                );
+                eventService.publish(RealtimeEvent.of("STOCK_UPDATE", "product:" + r.productId(), payload));
+                eventService.publish(RealtimeEvent.of("STOCK_UPDATE", "global", payload));
+            }
+            if (backInStockService != null) {
+                backInStockService.notifySubscribersIfRestocked(r.variantId(), r.prevQty(), r.newQty());
+            }
+        }
+    }
+
+    private static double applyBestFlashDiscount(int productId, double basePrice, List<FlashSale> sales) {
+        double best = basePrice;
+        for (FlashSale s : sales) {
+            if (s.getProductId() == null || s.getProductId() == productId) {
+                double discounted = round2(basePrice * (1.0 - s.getDiscountPercent() / 100.0));
+                if (discounted < best) {
+                    best = discounted;
+                }
+            }
+        }
+        return best;
     }
 
     private ShippingInfo resolveShippingInfo(int userId, CheckoutRequest req) {
@@ -471,5 +679,8 @@ public class OrderService {
     }
 
     private record ShippingInfo(String name, String phone, String address) {
+    }
+
+    private record RestoredStock(int productId, int variantId, int prevQty, int newQty) {
     }
 }

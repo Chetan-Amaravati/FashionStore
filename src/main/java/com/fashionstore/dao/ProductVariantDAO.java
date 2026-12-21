@@ -28,6 +28,12 @@ public interface ProductVariantDAO {
 
     int getTotalStockForProduct(int productId);
 
+    int countLowStockVariants(int threshold);
+
+    List<ProductVariant> getLowStockVariants(int threshold, int limit);
+
+    boolean setStockQuantity(int variantId, int newQuantity);
+
     List<Integer> getAvailableSizes(int productId);
 
     List<Integer> getAvailableColors(int productId);

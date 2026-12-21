@@ -3,28 +3,40 @@ package com.fashionstore.dao;
 import com.fashionstore.config.AppConfig;
 import com.fashionstore.config.DataSourceProvider;
 import com.fashionstore.dao.impl.AddressDAOImpl;
+import com.fashionstore.dao.impl.BackInStockDAOImpl;
 import com.fashionstore.dao.impl.CartDAOImpl;
 import com.fashionstore.dao.impl.CategoryDAOImpl;
+import com.fashionstore.dao.impl.ChatDAOImpl;
 import com.fashionstore.dao.impl.ColorDAOImpl;
 import com.fashionstore.dao.impl.CouponDAOImpl;
+import com.fashionstore.dao.impl.FlashSaleDAOImpl;
+import com.fashionstore.dao.impl.NotificationDAOImpl;
 import com.fashionstore.dao.impl.OrderDAOImpl;
 import com.fashionstore.dao.impl.ProductDAOImpl;
 import com.fashionstore.dao.impl.ProductVariantDAOImpl;
 import com.fashionstore.dao.impl.SizeDAOImpl;
 import com.fashionstore.dao.impl.UserDAOImpl;
 import com.fashionstore.dao.impl.UserTokenDAOImpl;
+import com.fashionstore.dao.impl.WishlistDAOImpl;
 import com.fashionstore.dto.CheckoutRequest;
 import com.fashionstore.model.Cart;
+import com.fashionstore.model.ChatConversation;
+import com.fashionstore.model.FlashSale;
 import com.fashionstore.model.Order;
 import com.fashionstore.model.Product;
 import com.fashionstore.model.ProductVariant;
 import com.fashionstore.model.User;
+import com.fashionstore.service.BackInStockService;
 import com.fashionstore.service.CartService;
+import com.fashionstore.service.ChatService;
 import com.fashionstore.service.EmailService;
 import com.fashionstore.service.InventoryService;
+import com.fashionstore.service.NotificationService;
 import com.fashionstore.service.OrderService;
+import com.fashionstore.service.SearchSuggestService;
 import com.fashionstore.service.UserService;
 import com.fashionstore.util.PasswordUtil;
+import com.fashionstore.websocket.InMemoryRealtimeEventService;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -171,6 +183,70 @@ class MySqlSmokeIT {
         assertEquals("CANCELLED", cancelled.getOrderStatus());
         assertEquals(stockBefore, variantDAO.getVariantById(variant.getVariantId()).getStockQuantity());
         assertEquals(2, orderService.getStatusHistory(order1.getOrderId()).size());
+        assertEquals(0, provider.getPoolStats().activeConnections());
+    }
+
+    @Test
+    void phase4RealtimePersistenceAndSearchSmoke() {
+        ProductDAO productDAO = new ProductDAOImpl(dataSource);
+        ProductVariantDAO variantDAO = new ProductVariantDAOImpl(dataSource);
+        FlashSaleDAO flashSaleDAO = new FlashSaleDAOImpl(dataSource);
+        NotificationDAO notificationDAO = new NotificationDAOImpl(dataSource);
+        ChatDAO chatDAO = new ChatDAOImpl(dataSource);
+        BackInStockDAO bisDAO = new BackInStockDAOImpl(dataSource);
+        CartDAO cartDAO = new CartDAOImpl(dataSource);
+        UserDAO userDAO = new UserDAOImpl(dataSource);
+        WishlistDAO wishlistDAO = new WishlistDAOImpl(dataSource);
+        assertNotNull(wishlistDAO);
+
+        InMemoryRealtimeEventService bus = new InMemoryRealtimeEventService();
+        NotificationService notificationService = new NotificationService(notificationDAO, bus);
+        BackInStockService bisService = new BackInStockService(
+                bisDAO, variantDAO, productDAO, notificationService, new EmailService());
+        InventoryService inventoryService = new InventoryService(variantDAO, cartDAO, bisService, bus);
+        ChatService chatService = new ChatService(chatDAO, bus);
+        SearchSuggestService suggestService = new SearchSuggestService(productDAO, flashSaleDAO);
+
+        List<FlashSale> seededSales = flashSaleDAO.getActiveFlashSales();
+        assertFalse(seededSales.isEmpty(), "V5 should seed at least one active flash sale");
+
+        // Verify short-lived 5-minute flash sale is immediately active without TZ skew
+        NotificationService notifForFlash = notificationService;
+        com.fashionstore.service.FlashSaleService flashSvc = new com.fashionstore.service.FlashSaleService(
+                flashSaleDAO, productDAO, wishlistDAO, notifForFlash, bus);
+        FlashSale shortSale = flashSvc.startFlashSale("UTC Timezone Check Sale", 1, 10.0, 5);
+        assertTrue(flashSaleDAO.getActiveFlashSaleForProduct(1).isPresent(),
+                "Newly started 5-minute flash sale must be immediately active in SQL");
+        flashSvc.endFlashSale(shortSale.getFlashSaleId());
+
+        assertFalse(suggestService.suggest("Shirt").isEmpty(), "FULLTEXT search suggestion should match seeded items");
+
+        User customer = userDAO.getUserByEmail("buyer.it@fashionstore.local");
+        if (customer == null) {
+            User tmp = new User();
+            tmp.setName("RT Smoke");
+            tmp.setEmail("rt.smoke@fashionstore.local");
+            tmp.setPassword("hashed_ignored");
+            tmp.setPhone("9876543211");
+            tmp.setAddress("Mumbai");
+            userDAO.registerUser(tmp);
+            customer = userDAO.getUserByEmail("rt.smoke@fashionstore.local");
+        }
+
+        ChatConversation conv = chatService.getOrCreateCustomerConversation(customer, "sess-rt-1");
+        chatService.sendMessage(conv.getConversationId(), customer, "sess-rt-1", "Is Cash on Delivery available?");
+        assertEquals(1, chatService.getMessages(conv.getConversationId(), customer, "sess-rt-1").size());
+
+        ProductVariant variant = variantDAO.getDefaultAvailableVariant(2);
+        assertNotNull(variant);
+        int orig = variant.getStockQuantity();
+        inventoryService.updateVariantStockByAdmin(variant.getVariantId(), 0);
+        bisService.subscribe(customer.getUserId(), customer.getEmail(), variant.getVariantId());
+        inventoryService.updateVariantStockByAdmin(variant.getVariantId(), 4);
+        assertFalse(notificationService.getRecent(customer.getUserId(), 10).isEmpty(),
+                "Restocking from 0->4 must create a persistent back-in-stock notification");
+        inventoryService.updateVariantStockByAdmin(variant.getVariantId(), orig);
+
         assertEquals(0, provider.getPoolStats().activeConnections());
     }
 }

@@ -52,5 +52,7 @@ public interface ProductDAO {
             int pageSize
     );
 
+    List<Product> suggestProducts(String query, int limit);
+
     boolean productExists(int productId);
 }

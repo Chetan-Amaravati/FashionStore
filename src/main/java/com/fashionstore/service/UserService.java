@@ -240,6 +240,12 @@ public class UserService {
             admin.setPasswordNeedsRehash(false);
             userDAO.registerUser(admin);
             log.info("Bootstrapped admin account email={}", normalized);
+        } else if (!PasswordUtil.isBcryptHash(existing.getPassword())
+                || !PasswordUtil.verify(adminPassword, existing.getPassword())) {
+            userDAO.upgradePasswordHash(existing.getUserId(), PasswordUtil.hash(adminPassword));
+            userDAO.resetFailedLogins(existing.getUserId());
+            userDAO.markEmailVerified(existing.getUserId());
+            log.info("Synchronized bootstrap admin credentials for email={}", normalized);
         }
     }
 

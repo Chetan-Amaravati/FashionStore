@@ -2,6 +2,12 @@
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
 
+<span id="fs-realtime-meta" hidden
+      data-ctx="${fn:escapeXml(pageContext.request.contextPath)}"
+      data-auth="${not empty sessionScope.user}"
+      data-admin="${not empty sessionScope.user and sessionScope.user.admin}"
+      data-user-id="${not empty sessionScope.user ? sessionScope.user.userId : ''}"></span>
+
 <nav class="navbar">
     <div class="navbar-logo">
         <a href="${pageContext.request.contextPath}/">
@@ -36,12 +42,39 @@
             <span class="search-icon" aria-hidden="true">🔍</span>
             <form action="${pageContext.request.contextPath}/products" method="get">
                 <input type="text"
+                       id="navbar-search-input"
                        name="keyword"
+                       autocomplete="off"
                        aria-label="Search products"
                        value="${fn:escapeXml(selectedKeyword)}"
                        placeholder="Search products..." />
             </form>
+            <div id="search-suggest-dropdown" class="search-suggest-dropdown" role="listbox" aria-label="Search suggestions"></div>
         </div>
+
+        <span id="rt-status-indicator" class="rt-status-pill" title="Real-time connection status">Live</span>
+
+        <c:if test="${not empty sessionScope.user}">
+            <div class="notif-wrapper">
+                <button type="button"
+                        id="notif-bell-btn"
+                        class="notif-btn"
+                        aria-label="Notifications"
+                        aria-expanded="false">
+                    🔔
+                    <span id="notif-unread-badge" class="notif-badge" style="display:none;">0</span>
+                </button>
+                <div id="notif-dropdown" class="notif-dropdown">
+                    <div class="notif-dropdown-header">
+                        <span>Notifications</span>
+                        <button type="button" id="notif-read-all-btn" class="notif-read-all">Mark all read</button>
+                    </div>
+                    <div id="notif-list" class="notif-list">
+                        <div class="notif-empty">Loading updates...</div>
+                    </div>
+                </div>
+            </div>
+        </c:if>
 
         <a href="${pageContext.request.contextPath}/profile"
            class="profile-icon-link"
@@ -65,4 +98,16 @@
         </div>
     </div>
 </nav>
+
+<div id="flash-sale-banner" class="flash-sale-banner" style="display:none;">
+    <span>⚡ <strong id="flash-sale-title">Flash Sale</strong></span>
+    <span id="flash-sale-countdown" class="flash-countdown">00:00:00</span>
+    <a id="flash-sale-link" class="flash-sale-link" href="${pageContext.request.contextPath}/products">Shop Drop →</a>
+</div>
+
 <script src="${pageContext.request.contextPath}/assets/js/store.js" defer></script>
+<script src="${pageContext.request.contextPath}/assets/js/realtime.js" defer></script>
+
+<c:if test="${empty sessionScope.user or not sessionScope.user.admin}">
+    <jsp:include page="/WEB-INF/views/partials/chat-widget.jsp" />
+</c:if>

@@ -32,6 +32,9 @@
             <c:remove var="flashError" scope="session" />
         </c:if>
 
+        <div id="cart-live-warning"
+             style="display:none;margin-bottom:20px;background:#fef3c7;color:#92400e;padding:12px 16px;border-radius:8px;border:1px solid #fde68a;"></div>
+
         <c:choose>
             <c:when test="${not empty cartItems}">
                 <div class="cart-layout">

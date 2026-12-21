@@ -7,6 +7,8 @@ import com.fashionstore.exception.NotFoundException;
 import com.fashionstore.exception.UnauthorizedException;
 import com.fashionstore.exception.ValidationException;
 import com.fashionstore.model.Order;
+import com.fashionstore.websocket.RealtimeEvent;
+import com.fashionstore.websocket.RealtimeEventService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.razorpay.RazorpayClient;
@@ -32,10 +34,19 @@ public class PaymentService {
 
     private final DataSource dataSource;
     private final OrderDAO orderDAO;
+    private final NotificationService notificationService;
+    private final RealtimeEventService eventService;
 
     public PaymentService(DataSource dataSource, OrderDAO orderDAO) {
+        this(dataSource, orderDAO, null, null);
+    }
+
+    public PaymentService(DataSource dataSource, OrderDAO orderDAO,
+                          NotificationService notificationService, RealtimeEventService eventService) {
         this.dataSource = Objects.requireNonNull(dataSource, "dataSource must not be null");
         this.orderDAO = Objects.requireNonNull(orderDAO, "orderDAO must not be null");
+        this.notificationService = notificationService;
+        this.eventService = eventService;
     }
 
     public String getKeyId() {
@@ -184,6 +195,22 @@ public class PaymentService {
                     orderDAO.insertStatusHistoryInTransaction(conn, orderId, "PAID", note, actorUserId);
                 }
                 conn.commit();
+                if (eventService != null && locked != null) {
+                    var payload = java.util.Map.<String, Object>of(
+                            "orderId", orderId,
+                            "status", "PAID",
+                            "note", note,
+                            "cancellable", true,
+                            "timestampMs", System.currentTimeMillis()
+                    );
+                    eventService.publish(RealtimeEvent.of("ORDER_STATUS", "order:" + orderId, payload));
+                    eventService.publish(RealtimeEvent.of("ORDER_STATUS", "user:" + locked.getUserId(), payload));
+                    eventService.publish(RealtimeEvent.of("ORDER_STATUS", "admin", payload));
+                    if (notificationService != null) {
+                        notificationService.notifyUser(locked.getUserId(), "ORDER_UPDATE",
+                                "Payment Confirmed for Order #" + orderId, note, "/orders/" + orderId);
+                    }
+                }
             } catch (RuntimeException ex) {
                 conn.rollback();
                 throw ex;

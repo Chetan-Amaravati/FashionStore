@@ -230,6 +230,44 @@ public class CartDAOImpl implements CartDAO {
         }
     }
 
+    @Override
+    public List<Integer> findUserIdsHoldingVariant(int variantId) {
+        String sql = "SELECT DISTINCT user_id FROM cart WHERE variant_id = ?";
+        List<Integer> users = new ArrayList<>();
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, variantId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    users.add(rs.getInt(1));
+                }
+            }
+            return users;
+        } catch (SQLException e) {
+            log.error("Failed to find cart users for variantId={}", variantId, e);
+            throw new DataAccessException("Failed to query cart users", e);
+        }
+    }
+
+    @Override
+    public List<Integer> findUserIdsHoldingProduct(int productId) {
+        String sql = "SELECT DISTINCT user_id FROM cart WHERE product_id = ?";
+        List<Integer> users = new ArrayList<>();
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, productId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    users.add(rs.getInt(1));
+                }
+            }
+            return users;
+        } catch (SQLException e) {
+            log.error("Failed to find cart users for productId={}", productId, e);
+            throw new DataAccessException("Failed to query cart users", e);
+        }
+    }
+
     private Cart extractCart(ResultSet rs) throws SQLException {
         Cart cart = new Cart();
         cart.setCartId(rs.getInt("cart_id"));

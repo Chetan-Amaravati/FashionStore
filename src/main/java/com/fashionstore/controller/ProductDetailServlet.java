@@ -1,16 +1,20 @@
 package com.fashionstore.controller;
 
 import com.fashionstore.config.ServiceRegistry;
+import com.fashionstore.model.FlashSale;
 import com.fashionstore.model.Product;
 import com.fashionstore.model.ProductImage;
 import com.fashionstore.model.ProductReview;
 import com.fashionstore.model.ProductVariant;
 import com.fashionstore.model.User;
 import com.fashionstore.service.CatalogService;
+import com.fashionstore.service.FlashSaleService;
 import com.fashionstore.service.InventoryService;
+import com.fashionstore.service.OrderService;
 import com.fashionstore.service.RecentlyViewedService;
 import com.fashionstore.service.ReviewService;
 import com.fashionstore.service.WishlistService;
+import com.fashionstore.websocket.RealtimeHub;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
@@ -29,6 +33,9 @@ public class ProductDetailServlet extends HttpServlet {
 
     private CatalogService catalogService;
     private InventoryService inventoryService;
+    private OrderService orderService;
+    private FlashSaleService flashSaleService;
+    private RealtimeHub realtimeHub;
     private ReviewService reviewService;
     private WishlistService wishlistService;
     private RecentlyViewedService recentlyViewedService;
@@ -38,6 +45,9 @@ public class ProductDetailServlet extends HttpServlet {
         ServiceRegistry reg = ServiceRegistry.from(getServletContext());
         catalogService = reg.getCatalogService();
         inventoryService = reg.getInventoryService();
+        orderService = reg.getOrderService();
+        flashSaleService = reg.getFlashSaleService();
+        realtimeHub = reg.getRealtimeHub();
         reviewService = reg.getReviewService();
         wishlistService = reg.getWishlistService();
         recentlyViewedService = reg.getRecentlyViewedService();
@@ -62,6 +72,9 @@ public class ProductDetailServlet extends HttpServlet {
         List<ProductVariant> variants = inventoryService.getVariantsByProduct(productId);
         List<Product> related = catalogService.getRelatedProducts(productId, product.getCategoryId(), 4);
         List<ProductReview> reviews = reviewService.getReviews(productId);
+        int bought24h = orderService.getBoughtLast24Hours(productId);
+        int activeViewers = Math.max(1, realtimeHub.getProductViewerCount(productId));
+        FlashSale activeFlashSale = flashSaleService.getActiveSaleForProduct(productId).orElse(null);
 
         HttpSession session = request.getSession(false);
         User user = session != null ? (User) session.getAttribute("user") : null;
@@ -81,6 +94,9 @@ public class ProductDetailServlet extends HttpServlet {
         request.setAttribute("variantsJson", MAPPER.writeValueAsString(variants));
         request.setAttribute("relatedProducts", related);
         request.setAttribute("reviews", reviews);
+        request.setAttribute("bought24h", bought24h);
+        request.setAttribute("activeViewers", activeViewers);
+        request.setAttribute("activeFlashSale", activeFlashSale);
         request.setAttribute("inWishlist", inWishlist);
         request.setAttribute("canReview", canReview);
         request.setAttribute("recentlyViewed", recentlyViewed);

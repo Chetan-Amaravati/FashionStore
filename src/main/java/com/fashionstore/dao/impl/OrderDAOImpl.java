@@ -402,6 +402,72 @@ public class OrderDAOImpl implements OrderDAO {
     }
 
     @Override
+    public int countBoughtLast24Hours(int productId) {
+        String sql = "SELECT COALESCE(SUM(oi.quantity), 0) "
+                   + "FROM order_items oi "
+                   + "JOIN orders o ON oi.order_id = o.order_id "
+                   + "WHERE oi.product_id = ? "
+                   + "AND o.order_status <> 'CANCELLED' "
+                   + "AND o.created_at >= DATE_SUB(CURRENT_TIMESTAMP, INTERVAL 24 HOUR)";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, productId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getInt(1) : 0;
+            }
+        } catch (SQLException e) {
+            log.error("Failed to count 24h purchases for productId={}", productId, e);
+            throw new DataAccessException("Failed to count recent purchases", e);
+        }
+    }
+
+    @Override
+    public int countOrdersToday() {
+        String sql = "SELECT COUNT(*) FROM orders WHERE DATE(created_at) = CURRENT_DATE() AND order_status <> 'CANCELLED'";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            return rs.next() ? rs.getInt(1) : 0;
+        } catch (SQLException e) {
+            log.error("Failed to count today orders", e);
+            throw new DataAccessException("Failed to count today orders", e);
+        }
+    }
+
+    @Override
+    public double sumRevenueToday() {
+        String sql = "SELECT COALESCE(SUM(total_amount), 0) FROM orders "
+                   + "WHERE DATE(created_at) = CURRENT_DATE() AND order_status <> 'CANCELLED'";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            return rs.next() ? rs.getDouble(1) : 0.0;
+        } catch (SQLException e) {
+            log.error("Failed to sum today revenue", e);
+            throw new DataAccessException("Failed to sum today revenue", e);
+        }
+    }
+
+    @Override
+    public List<Order> getRecentOrders(int limit) {
+        String sql = "SELECT " + ORDER_COLUMNS + " FROM orders ORDER BY created_at DESC, order_id DESC LIMIT ?";
+        List<Order> list = new ArrayList<>();
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, Math.max(1, limit));
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    list.add(extractOrder(rs));
+                }
+            }
+            return list;
+        } catch (SQLException e) {
+            log.error("Failed to fetch recent orders", e);
+            throw new DataAccessException("Failed to fetch recent orders", e);
+        }
+    }
+
+    @Override
     public boolean deleteOrder(int orderId) {
         String sql = "DELETE FROM orders WHERE order_id = ?";
         try (Connection conn = dataSource.getConnection();

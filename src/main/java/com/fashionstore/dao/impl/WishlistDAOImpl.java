@@ -109,4 +109,23 @@ public class WishlistDAOImpl implements WishlistDAO {
             throw new DataAccessException("Failed to remove wishlist item", e);
         }
     }
+
+    @Override
+    public List<Integer> findUserIdsWishlistingProduct(int productId) {
+        String sql = "SELECT DISTINCT user_id FROM wishlists WHERE product_id = ?";
+        List<Integer> userIds = new ArrayList<>();
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, productId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    userIds.add(rs.getInt(1));
+                }
+            }
+            return userIds;
+        } catch (SQLException e) {
+            log.error("Failed to find wishlist users for productId={}", productId, e);
+            throw new DataAccessException("Failed to query wishlist subscribers", e);
+        }
+    }
 }

@@ -8,12 +8,15 @@ import com.fashionstore.exception.ValidationException;
 import com.fashionstore.model.Cart;
 import com.fashionstore.model.Product;
 import com.fashionstore.model.ProductVariant;
+import com.fashionstore.websocket.RealtimeEvent;
+import com.fashionstore.websocket.RealtimeEventService;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
- * Business logic for variant-aware shopping cart management.
+ * Business logic for variant-aware shopping cart management and cross-tab real-time sync.
  */
 public class CartService {
 
@@ -22,11 +25,20 @@ public class CartService {
     private final CartDAO cartDAO;
     private final ProductDAO productDAO;
     private final InventoryService inventoryService;
+    private final RealtimeEventService eventService;
 
     public CartService(CartDAO cartDAO, ProductDAO productDAO, InventoryService inventoryService) {
+        this(cartDAO, productDAO, inventoryService, null);
+    }
+
+    public CartService(CartDAO cartDAO,
+                       ProductDAO productDAO,
+                       InventoryService inventoryService,
+                       RealtimeEventService eventService) {
         this.cartDAO = Objects.requireNonNull(cartDAO, "cartDAO must not be null");
         this.productDAO = Objects.requireNonNull(productDAO, "productDAO must not be null");
         this.inventoryService = Objects.requireNonNull(inventoryService, "inventoryService must not be null");
+        this.eventService = eventService;
     }
 
     public List<Cart> getCartItems(int userId) {
@@ -87,6 +99,7 @@ public class CartService {
         } else {
             cartDAO.addVariantToCart(userId, variant.getProductId(), variant.getVariantId(), quantity);
         }
+        publishCartSync(userId);
     }
 
     public void updateQuantity(int userId, int cartId, int quantity) {
@@ -109,13 +122,33 @@ public class CartService {
             throw new ConflictException("Only " + available + " unit(s) left in stock for " + target.getProductName());
         }
         cartDAO.updateCartQuantity(cartId, quantity);
+        publishCartSync(userId);
     }
 
     public boolean removeFromCart(int userId, int cartId) {
-        return cartDAO.removeFromCart(userId, cartId);
+        boolean removed = cartDAO.removeFromCart(userId, cartId);
+        if (removed) {
+            publishCartSync(userId);
+        }
+        return removed;
     }
 
     public boolean clearCart(int userId) {
-        return cartDAO.clearCart(userId);
+        boolean cleared = cartDAO.clearCart(userId);
+        if (cleared) {
+            publishCartSync(userId);
+        }
+        return cleared;
+    }
+
+    private void publishCartSync(int userId) {
+        if (eventService == null) {
+            return;
+        }
+        int itemCount = getTotalItemCount(userId);
+        eventService.publish(RealtimeEvent.of("CART_SYNC", "user:" + userId, Map.of(
+                "reason", "CART_UPDATED",
+                "itemCount", itemCount
+        )));
     }
 }

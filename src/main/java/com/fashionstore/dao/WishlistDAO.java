@@ -13,4 +13,6 @@ public interface WishlistDAO {
     boolean toggleWishlist(int userId, int productId, double currentPrice);
 
     boolean removeFromWishlist(int userId, int productId);
+
+    List<Integer> findUserIdsWishlistingProduct(int productId);
 }

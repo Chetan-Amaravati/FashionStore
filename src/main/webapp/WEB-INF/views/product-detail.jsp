@@ -21,6 +21,7 @@
 
 <main class="container" style="padding:40px 24px 80px;" id="product-detail-root"
       data-product-id="${product.productId}"
+      data-base-price="${product.price}"
       data-variants="${fn:escapeXml(variantsJson)}">
 
     <nav class="breadcrumb-nav" aria-label="Breadcrumb">
@@ -76,11 +77,31 @@
             </div>
             <h1 style="font-size:36px;margin-bottom:12px;"><c:out value="${product.name}" /></h1>
 
-            <div style="display:flex;align-items:center;gap:14px;margin-bottom:16px;">
-                <span style="font-size:28px;font-weight:700;color:var(--gold);font-family:var(--font-heading);">
-                    ₹ <fmt:formatNumber value="${product.price}" minFractionDigits="2" maxFractionDigits="2" />
+            <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:14px;">
+                <span id="product-live-price" style="font-size:28px;font-weight:700;color:var(--gold);font-family:var(--font-heading);">
+                    ₹ <fmt:formatNumber value="${not empty activeFlashSale ? activeFlashSale.salePrice : product.price}" minFractionDigits="2" maxFractionDigits="2" />
+                </span>
+                <span id="product-flash-box"
+                      style="display:${not empty activeFlashSale ? 'inline-flex' : 'none'};align-items:center;gap:10px;">
+                    <del id="product-original-price" style="color:#9ca3af;font-size:15px;">
+                        ₹ <fmt:formatNumber value="${product.price}" minFractionDigits="2" maxFractionDigits="2" />
+                    </del>
+                    <span id="product-flash-timer" class="flash-countdown"
+                          data-ends-at="${not empty activeFlashSale ? activeFlashSale.endsAt.time : ''}">
+                        Flash Drop Live
+                    </span>
                 </span>
                 <span id="variant-stock-badge" class="stock-badge in">Checking stock...</span>
+            </div>
+
+            <div class="social-proof-row">
+                <span class="social-proof-pill">
+                    <span class="live-pulse-dot"></span>
+                    <span id="live-viewers-count"><c:out value="${activeViewers}" /></span> viewing now
+                </span>
+                <span class="social-proof-pill">
+                    🔥 <span id="live-bought-24h"><c:out value="${bought24h}" /></span> bought in last 24h
+                </span>
             </div>
 
             <c:if test="${product.reviewCount > 0}">
@@ -124,6 +145,18 @@
                     ♥ <span class="js-wishlist-label"><c:out value="${inWishlist ? 'Saved in Wishlist' : 'Save to Wishlist'}" /></span>
                 </button>
             </form>
+
+            <div id="back-in-stock-box" class="back-in-stock-box" style="display:none;">
+                <strong style="font-size:14px;display:block;margin-bottom:6px;">Out of stock? Get notified when it returns</strong>
+                <form id="back-in-stock-form" style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <input type="hidden" id="bis-variant-id" value="" />
+                    <input type="email" id="bis-email"
+                           value="${not empty sessionScope.user ? fn:escapeXml(sessionScope.user.email) : ''}"
+                           placeholder="you@example.com" required
+                           style="flex:1;min-width:190px;padding:8px 12px;border:1px solid var(--border-light);border-radius:8px;" />
+                    <button type="submit" class="btn btn-gold btn-sm">Notify Me</button>
+                </form>
+            </div>
         </div>
     </div>
 
