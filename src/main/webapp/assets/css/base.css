@@ -520,17 +520,37 @@ input, select, textarea {
 .timeline-note { font-size: 14px; color: #444; margin-top: 4px; }
 
 /* Floating Customer Support Chat Widget */
-.chat-widget-root { position: fixed; right: 22px; bottom: 22px; z-index: 1100; }
+.chat-widget-root { position: fixed; right: 18px; bottom: 18px; z-index: 1100; }
 .chat-fab {
-    background: var(--navbar-dark);
+    background: rgba(24, 24, 28, 0.94);
+    backdrop-filter: blur(8px);
     color: #fff;
-    border: 2px solid var(--gold);
+    border: 1.5px solid var(--gold);
     border-radius: 999px;
-    padding: 11px 18px;
+    padding: 9px 15px;
     font-weight: 700;
-    font-size: 13px;
+    font-size: 12px;
+    letter-spacing: 0.3px;
     cursor: pointer;
     box-shadow: var(--shadow-lg);
+    transition: var(--transition);
+}
+.chat-fab:hover {
+    background: var(--gold);
+    color: #1c1c1c;
+    transform: translateY(-2px);
+}
+.card-flash-tag {
+    display: inline-block;
+    margin-left: 8px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: #991b1b;
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    vertical-align: middle;
 }
 .chat-panel {
     display: none;
@@ -720,6 +740,8 @@ input, select, textarea {
 [data-theme="dark"] .search-suggest-dropdown,
 [data-theme="dark"] .chat-panel,
 [data-theme="dark"] .page-link,
+[data-theme="dark"] .collection-pill,
+[data-theme="dark"] .filter-check-row,
 [data-theme="dark"] .swatch-btn,
 [data-theme="dark"] .color-swatch-btn,
 [data-theme="dark"] .wishlist-heart-btn,
@@ -753,10 +775,19 @@ input, select, textarea {
     background: #25221a;
 }
 [data-theme="dark"] .page-link.active,
+[data-theme="dark"] .collection-pill.active,
 [data-theme="dark"] .swatch-btn.active {
     background: var(--gold);
     color: #111;
     border-color: var(--gold);
+}
+[data-theme="dark"] .card-badge-stock {
+    background: rgba(17, 18, 21, 0.88);
+    color: #6ee7b7;
+}
+[data-theme="dark"] .card-wishlist-btn {
+    background: rgba(17, 18, 21, 0.86);
+    color: #f3f4f6;
 }
 [data-theme="dark"] p, [data-theme="dark"] label, [data-theme="dark"] .suggest-sub,
 [data-theme="dark"] .notif-item-msg, [data-theme="dark"] .breadcrumb-nav {

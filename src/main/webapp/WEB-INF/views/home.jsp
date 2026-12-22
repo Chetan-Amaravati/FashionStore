@@ -117,7 +117,7 @@
 
         <div class="featured-grid">
             <c:forEach var="product" items="${featuredProducts}">
-                <div class="product-card">
+                <div class="product-card" data-product-id="${product.productId}">
                     <a href="${pageContext.request.contextPath}${product.seoPath}" class="card-img">
                         <img src="${fn:startsWith(product.imagePath, 'http') ? fn:escapeXml(product.imagePath) : pageContext.request.contextPath.concat(fn:escapeXml(product.imagePath))}"
                              alt="${fn:escapeXml(product.name)}"
@@ -136,7 +136,7 @@
                             <input type="hidden" name="_csrf" value="${fn:escapeXml(_csrfToken)}" />
                             <input type="hidden" name="action" value="add" />
                             <input type="hidden" name="productId" value="${product.productId}" />
-                            <button type="submit" class="btn btn-gold btn-sm">Add to Cart</button>
+                            <button type="submit" class="btn btn-gold btn-sm js-card-quick-add">Add to Cart</button>
                         </form>
                     </div>
                 </div>

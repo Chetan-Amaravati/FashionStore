@@ -127,6 +127,9 @@
             case "NOTIFICATION":
                 handleNotificationEvent(payload);
                 break;
+            case "STOCK_UPDATE":
+                handleCatalogCardStockUpdate(payload);
+                break;
             case "CART_SYNC":
                 handleCartSyncEvent(payload);
                 break;
@@ -413,6 +416,31 @@
 
     /* ---------------- Feature: Cart Sync Across Tabs ---------------- */
 
+    function handleCatalogCardStockUpdate(payload) {
+        if (!payload || !payload.productId || typeof payload.totalStock !== "number") return;
+        const total = Number(payload.totalStock);
+        document.querySelectorAll('.product-card[data-product-id="' + payload.productId + '"]').forEach((card) => {
+            const badge = card.querySelector(".js-card-stock-badge");
+            if (badge) {
+                if (total <= 0) {
+                    badge.className = "card-badge-stock out js-card-stock-badge";
+                    badge.textContent = "Out of Stock";
+                } else if (total <= 5) {
+                    badge.className = "card-badge-stock low js-card-stock-badge";
+                    badge.textContent = "Only " + total + " left";
+                } else {
+                    badge.className = "card-badge-stock in js-card-stock-badge";
+                    badge.textContent = "In Stock";
+                }
+            }
+            const btn = card.querySelector(".js-card-quick-add");
+            if (btn) {
+                btn.disabled = total <= 0;
+                btn.textContent = total <= 0 ? "Sold Out" : "Quick Add";
+            }
+        });
+    }
+
     function handleCartSyncEvent(payload) {
         if (window.FashionStore && typeof payload.itemCount === "number") {
             window.FashionStore.updateCartBadge(payload.itemCount);
@@ -496,6 +524,7 @@
             activeFlashSales = data.flashSales || [];
             renderFlashSaleBanner();
             updateProductDetailFlashPrice();
+            updateGridFlashSalePrices();
         } catch (err) { /* ignore */ }
     }
 
@@ -585,6 +614,39 @@
             pdTimer.textContent = "Ends in " + formatRemaining(Number(best.endsAt) - now);
         }
         if (flashWrap) flashWrap.style.display = "inline-flex";
+    }
+
+    function updateGridFlashSalePrices() {
+        const now = getServerNowMs();
+        const valid = activeFlashSales.filter((fs) => Number(fs.endsAt) > now);
+        document.querySelectorAll(".product-card[data-product-id]").forEach((card) => {
+            const pid = Number(card.dataset.productId);
+            const priceEl = card.querySelector(".card-price, .price");
+            if (!priceEl) return;
+
+            if (!priceEl.dataset.basePrice) {
+                const parsed = Number(priceEl.textContent.replace(/[^0-9.]/g, ""));
+                if (parsed > 0) priceEl.dataset.basePrice = String(parsed);
+            }
+            const basePrice = Number(priceEl.dataset.basePrice);
+            if (!basePrice) return;
+
+            const matching = valid.filter((fs) => fs.productId === null || Number(fs.productId) === pid);
+            if (!matching.length) {
+                priceEl.textContent = "₹ " + basePrice.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                return;
+            }
+            const best = matching.reduce((a, b) => (b.discountPercent > a.discountPercent ? b : a));
+            const salePrice = Math.round(basePrice * (1 - best.discountPercent / 100) * 100) / 100;
+            priceEl.textContent = "";
+            priceEl.appendChild(document.createTextNode(
+                "₹ " + salePrice.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " "
+            ));
+            const tag = document.createElement("span");
+            tag.className = "card-flash-tag";
+            tag.textContent = "-" + Math.round(best.discountPercent) + "%";
+            priceEl.appendChild(tag);
+        });
     }
 
     /* ---------------- Feature: Search Autocomplete ---------------- */
