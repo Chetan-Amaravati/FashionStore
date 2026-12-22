@@ -35,9 +35,9 @@ This guide covers containerized local execution (`docker compose up`), productio
 
 ---
 
-## 2. Cloud Deployment (Render + Managed MySQL 8)
+## 2. Cloud Deployment Option A: Render + Managed MySQL 8
 
-Render's Docker runtime provides automatic TLS termination (`https://` and `wss://` WebSockets) and supports persistent disks or S3 storage.
+Render's Docker runtime provides automatic TLS termination (`https://` and `wss://` WebSockets), persistent disk mounts, and always-on JVM processes.
 
 ### Step A: Provision Managed MySQL 8
 1. Create a MySQL 8.0 database on **Aiven for MySQL** (free/starter tier) or **Railway MySQL**.
@@ -62,7 +62,18 @@ Render's Docker runtime provides automatic TLS termination (`https://` and `wss:
 
 ---
 
-## 3. Database Backup & Recovery
+## 3. Cloud Deployment Option B: Vercel Container Runtime (`Dockerfile.vercel`)
+
+Vercel supports deploying this Java 21 + Apache Tomcat 10.1 WAR as an autoscaling OCI container using [Dockerfile.vercel](Dockerfile.vercel) and [.vercelignore](.vercelignore):
+
+1. **Provision Managed MySQL 8:** Vercel Marketplace does not currently include a free managed MySQL add-on, so first create an external public MySQL 8 instance (e.g. **Aiven for MySQL**, **TiDB Cloud Serverless**, or **Railway MySQL**) and note `DB_URL`, `DB_USER`, and `DB_PASSWORD`.
+2. **Set Vercel Environment Variables:** Add `PORT=8080`, `DB_URL`, `DB_USER`, `DB_PASSWORD`, `APP_BASE_URL=https://<your-project>.vercel.app`, `ADMIN_BOOTSTRAP_EMAIL`, and `ADMIN_BOOTSTRAP_PASSWORD` (`COOKIE_SECURE=true` is enabled in `Dockerfile.vercel`).
+3. **Deploy:** Run `vercel deploy --prod` from the project root.
+4. **Architectural Notes for Vercel:** Container functions scale to zero after idle periods (5 min in production, max 300s duration on Hobby) and have an ephemeral filesystem outside `/tmp`, so configure `S3_*` for persistent admin uploads and expect SSE/WebSocket clients to reconnect automatically on cold starts or instance swaps.
+
+---
+
+## 4. Database Backup & Recovery
 
 Run automated daily backups against managed MySQL:
 ```bash
@@ -79,7 +90,7 @@ gunzip -c fashion_store_YYYYMMDD_HHMMSS.sql.gz | \
 
 ---
 
-## 4. Rollback Procedure
+## 5. Rollback Procedure
 
 1. **Application Rollback (Zero-Schema-Break):** Every release pushes a content-addressed Docker tag `ghcr.io/<owner>/fashionstore:<git-sha>`. In Render Dashboard -> Events / Deploys, click **Rollback to this deploy** (or redeploy the prior `<git-sha>` tag).
 2. **Database Safety:** Flyway migrations `V1`–`V7` are strictly additive/forward-only (`CREATE TABLE`, `ADD COLUMN`, `CREATE INDEX`). Rolling back the WAR one version remains schema-compatible without destructive down-migrations. If a migration ever needs reverting, restore the pre-deploy `mysqldump` snapshot into a fresh DB instance and update `DB_URL`.
