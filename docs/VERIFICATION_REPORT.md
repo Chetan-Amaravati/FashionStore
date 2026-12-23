@@ -15,9 +15,9 @@ All code compiles cleanly on **Java 21** (`mvn clean verify`) with zero failures
 | `AdminServiceTest` (Unit) | Product CRUD + audit trail, admin self-lockout guard, BOM CSV bulk import, formula-safe CSV export, fake image byte rejection, coupon CRUD | **7 passed, 0 failed** |
 | `Phase6PerfAndCacheTest` (Unit) | Caffeine hit/miss & invalidation, GZIP response compression & immutable cache headers | **2 passed, 0 failed** |
 | `MoreServicesTest` (Unit) | Addresses, Wishlist, RecentlyViewed, Verified Buyer Reviews, OpenPDF `%PDF` generation, Micrometer Prometheus scraping, Razorpay HMAC-SHA256 client & webhook signatures | **7 passed, 0 failed** |
-| `MySqlSmokeIT` (Integration, real MySQL 8) | Flyway `V1`–`V7` from empty schema, 32 seeded products + 125 variants, BCrypt/SQLi/rehash, transactional idempotent checkout, cancellation stock restoration, FULLTEXT search, FlashSales, BackInStock, Admin CRUD/CSV/Audit, `EXPLAIN` index usage, 0 HikariCP connection leaks | **4 passed, 0 failed** |
+| `MySqlSmokeIT` (Integration, real MySQL 8) | Flyway `V1`–`V8` from empty schema, 32 seeded products + 125 variants, BCrypt/SQLi/rehash, transactional idempotent checkout, cancellation stock restoration, FULLTEXT search, FlashSales, BackInStock, Admin CRUD/CSV/Audit, `EXPLAIN` index usage, 0 HikariCP connection leaks | **4 passed, 0 failed** |
 | `ConcurrentCheckoutIT` (Concurrency IT, real MySQL 8) | 8 buyer threads racing simultaneously via `CountDownLatch` on 2 remaining stock units with `SELECT ... FOR UPDATE` | **1 passed, 0 failed** (exactly 2 succeeded, 6 hit `ConflictException`, final stock = `0`) |
-| `TestcontainersDaoIT` (Integration, Docker MySQL 8.0.36) | Full `V1`–`V7` migration inside clean ephemeral container | Defined (`@Testcontainers(disabledWithoutDocker = true)`); skipped on local host without elevated Docker Desktop daemon, executes in GitHub Actions CI |
+| `TestcontainersDaoIT` (Integration, Docker MySQL 8.0.36) | Full `V1`–`V8` migration inside clean ephemeral container | Defined (`@Testcontainers(disabledWithoutDocker = true)`); skipped on local host without elevated Docker Desktop daemon, executes in GitHub Actions CI |
 | **JaCoCo Code Coverage Gate (`com.fashionstore.service`)** | Enforced minimum `>= 70.0%` instruction coverage | **71.8% (5,975 / 8,317 instructions covered) — PASSED** |
 
 ---
@@ -47,7 +47,15 @@ Verified live with isolated Customer and Admin browser sessions:
 
 ---
 
-## 3. Remaining External Action Required for Public Cloud URL
+## 3. Live Cloud Deployment Verification (`https://fashionstore-live.vercel.app`)
 
-1. **Docker Desktop (Windows):** Starting the local Docker Engine requires Windows elevation (`Start-Service` / opening Docker Desktop UI).
-2. **Cloud Hosting Credentials (Render / Managed MySQL):** Deploying to a live `https://` / `wss://` public URL requires credentials for a managed MySQL 8 instance (`DB_URL`, `DB_USER`, `DB_PASSWORD`) and a cloud provider account (Render / Railway / Fly.io) connected to the GitHub repo as detailed in [DEPLOYMENT.md](DEPLOYMENT.md).
+Deployed cleanly via **Vercel Container Runtime** ([Dockerfile.vercel](Dockerfile.vercel) + [vercel.json](vercel.json)) connected to **Aiven Managed MySQL 8.4** (`fashion_store` schema migrated cleanly through `V1`–`V8`, 32 products seeded).
+
+### Live Smoke-Test Results (Public Browser Session)
+- **Public Availability & Security Headers:** `GET https://fashionstore-live.vercel.app/ready` returned HTTP `200` (`{"status":"READY","database":"UP"}`) publicly with `Strict-Transport-Security`, `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, and `X-Frame-Options: DENY`.
+- **Storefront, Catalog & Real-Time (`wss://`):** `/home` and `/products` (`Showing 12 of 32 signature pieces`) rendered HTTP `200` with unique product-matched photography across `prod-1.jpg`–`prod-12.jpg` (`200`), zero console errors, and `#rt-status-indicator` connected as **`Live`** over `wss://fashionstore-live.vercel.app/ws/realtime` without falling back to SSE polling.
+- **Customer Journey (`register` -> `login` -> `cart` -> `COD checkout`):** Registered `smoke.live.user230715@fashionstore.local`, added `Tailored Oxford Cotton Shirt` (`S / Ivory`) via `/api/cart/add` (`200`, badge `1`), completed Cash on Delivery checkout (`POST /checkout` -> `/order-success`), and verified `/orders/1` tracking page (`PLACED`, `₹ 2,225.88`).
+- **Admin Governance:** Logged into `/admin/dashboard` (`chetanamaravati07@gmail.com`) and confirmed live KPIs (`ORDERS TODAY: 1`, `REVENUE TODAY: ₹ 2,225.88`, `CATALOG PRODUCTS: 32`, `LIVE VISITORS ONLINE: 5`) and `/admin/orders` showing Order `#1` with zero console errors.
+- **Observed Production Notes:**
+  1. Because Vercel Container Functions can route across stateless instances or recycle memory containers, an initial authenticated `FS_SESSION` intermittently reset before retry (returning `403 Invalid or missing CSRF token` on `POST /api/cart/add` until re-authenticating, after which checkout completed cleanly). Dedicated single-instance hosting (e.g. Render via [render.yaml](render.yaml)) or external session/Redis storage avoids multi-instance memory resets.
+  2. `/register` logged a `404` for `/favicon.ico` (storefront/admin views reference `/assets/images/favicon.svg`).

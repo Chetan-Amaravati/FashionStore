@@ -2,7 +2,7 @@
 
 **FashionStore** is a luxury fashion storefront and operations platform built cleanly on **Java 21**, **Jakarta EE 10** (Servlet 6.0, JSP, JSTL `jakarta.tags.*`, Jakarta WebSocket 2.1), **Apache Tomcat 10.1**, **MySQL 8 (plain JDBC + HikariCP + Flyway)**, and **vanilla JavaScript** (Fetch API, WebSockets, SSE fallback, HTML5 Canvas).
 
-> **Deployment Status:** Live cloud deployment requires managed MySQL and cloud provider credentials (`RENDER_DEPLOY_HOOK_URL`, managed MySQL `DB_URL`/`DB_USER`/`DB_PASSWORD`). Ready-to-deploy `Dockerfile`, `docker-compose.yml`, `render.yaml`, and `.github/workflows/ci.yml` are included; see [DEPLOYMENT.md](DEPLOYMENT.md) to provision the public HTTPS/`wss://` endpoint in ~5 minutes.
+> **Live Public URL:** **[https://fashionstore-live.vercel.app](https://fashionstore-live.vercel.app)** *(deployed via Vercel Container Runtime + Aiven Managed MySQL 8.4; see [DEPLOYMENT.md](DEPLOYMENT.md) for Vercel & Render setup, env vars, and CI/CD).*
 
 ---
 
@@ -11,7 +11,7 @@
 | Layer | Technologies & Patterns |
 |---|---|
 | **Runtime & Web** | Java 21, WAR (`ROOT.war`), Apache Tomcat 10.1, Servlet 6.0, JSP + JSTL 3.0 |
-| **Data & Migrations** | MySQL 8, plain JDBC DAOs (`dao/` + `dao/impl/`), HikariCP pool, Flyway `V1`–`V7` |
+| **Data & Migrations** | MySQL 8, plain JDBC DAOs (`dao/` + `dao/impl/`), HikariCP pool, Flyway `V1`–`V8` (32 products with unique curated photography) |
 | **Security** | BCrypt cost-12 + transparent legacy rehash, `AuthFilter`, `AdminFilter`, Synchronizer CSRF token (`CsrfFilter`), Token-bucket login/register rate limiting & lockout, `FS_SESSION` (`HttpOnly`, `SameSite=Lax`, configurable `Secure`), CSP / `X-Frame-Options` / HSTS (`SecurityHeadersFilter`), escaped JSTL `<c:out>` / `fn:escapeXml`, custom 400/403/404/500 pages |
 | **E-Commerce Core** | Variant-aware cart (`variant_id`), row-locked (`SELECT ... FOR UPDATE`) & idempotent checkout, GST + shipping + coupons (`WELCOME10`, `FLAT250`), PDF invoices (OpenPDF), Wishlist, Verified-buyer Reviews, Recently Viewed, Razorpay SDK + HMAC verification + `/webhooks/razorpay` + Cash on Delivery |
 | **Real-Time** | Internal `RealtimeEventService` bus + `RealtimeHub` -> `@ServerEndpoint("/ws/realtime")` (session-authenticated via `HttpSessionConfigurator`) + SSE fallback (`/api/realtime/stream`) + exponential backoff reconnect: live stock & variant disabling, live order tracking timeline, persistent notification bell, admin live dashboard + Canvas chart, viewer/24h-bought social proof, cross-tab cart sync, clock-synced flash sales, live customer/admin chat with typing & read receipts, FULLTEXT search suggestions, back-in-stock alerts |
@@ -49,6 +49,6 @@ $env:ADMIN_BOOTSTRAP_PASSWORD="ChangeMeAdmin123!"
 
 ## Documentation
 
-- [DEPLOYMENT.md](DEPLOYMENT.md) — Environment variable reference, Render + Managed MySQL deployment guide (`https://` & `wss://`), backups, and rollback
+- [DEPLOYMENT.md](DEPLOYMENT.md) — Environment variable reference, Vercel (`Dockerfile.vercel`) & Render + Managed MySQL deployment guide, backups, and rollback
 - [docs/API.md](docs/API.md) — Full HTTP JSON, webhook, WebSocket, and SSE API specification
-- [docs/VERIFICATION_REPORT.md](docs/VERIFICATION_REPORT.md) — Automated test suites, concurrency proof, JaCoCo metrics, and live feature verification results
+- [docs/VERIFICATION_REPORT.md](docs/VERIFICATION_REPORT.md) — Automated test suites, concurrency proof, JaCoCo metrics, and live local/production smoke-test results
