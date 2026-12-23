@@ -1,8 +1,10 @@
 package com.fashionstore.service;
 
+import com.fashionstore.dto.PagedResult;
 import com.fashionstore.model.Category;
 import com.fashionstore.model.Color;
 import com.fashionstore.model.Product;
+import com.fashionstore.model.ProductImage;
 import com.fashionstore.model.Size;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
@@ -14,18 +16,24 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 /**
- * In-memory Caffeine cache for hot catalog read paths (categories, filters, featured products, product detail),
- * invalidated automatically on admin mutations, stock updates, and reviews.
+ * In-memory Caffeine cache for hot catalog read paths (categories, filters, browse grids, featured products,
+ * product detail), invalidated automatically on admin mutations, stock updates, and reviews.
  */
 public class CacheService {
 
     private final Cache<String, Object> catalogCache;
+    private final Cache<String, PagedResult<Product>> browseCache;
     private final Cache<Integer, Product> productCache;
 
     public CacheService() {
         this.catalogCache = Caffeine.newBuilder()
                 .maximumSize(256)
                 .expireAfterWrite(Duration.ofMinutes(10))
+                .recordStats()
+                .build();
+        this.browseCache = Caffeine.newBuilder()
+                .maximumSize(128)
+                .expireAfterWrite(Duration.ofSeconds(60))
                 .recordStats()
                 .build();
         this.productCache = Caffeine.newBuilder()
@@ -67,13 +75,32 @@ public class CacheService {
         return loaded;
     }
 
+    public PagedResult<Product> getOrLoadBrowse(String cacheKey, Supplier<PagedResult<Product>> loader) {
+        return browseCache.get(cacheKey, k -> loader.get());
+    }
+
+    @SuppressWarnings("unchecked")
+    public List<ProductImage> getOrLoadProductImages(int productId, Supplier<List<ProductImage>> loader) {
+        return (List<ProductImage>) catalogCache.get("images:" + productId, k -> List.copyOf(loader.get()));
+    }
+
+    @SuppressWarnings("unchecked")
+    public List<Product> getOrLoadRelatedProducts(int productId, int categoryId, int limit,
+                                                  Supplier<List<Product>> loader) {
+        return (List<Product>) catalogCache.get("related:" + productId + ":" + categoryId + ":" + limit,
+                k -> List.copyOf(loader.get()));
+    }
+
     public void invalidateProduct(int productId) {
         productCache.invalidate(productId);
-        catalogCache.asMap().keySet().removeIf(k -> k.startsWith("featured:"));
+        browseCache.invalidateAll();
+        catalogCache.asMap().keySet().removeIf(k ->
+                k.startsWith("featured:") || k.equals("images:" + productId) || k.startsWith("related:" + productId + ":"));
     }
 
     public void invalidateAllCatalog() {
         catalogCache.invalidateAll();
+        browseCache.invalidateAll();
         productCache.invalidateAll();
     }
 

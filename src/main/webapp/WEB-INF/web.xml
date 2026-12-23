@@ -39,6 +39,16 @@
     </filter-mapping>
 
     <filter>
+        <filter-name>SessionHydrationFilter</filter-name>
+        <filter-class>com.fashionstore.filter.SessionHydrationFilter</filter-class>
+        <async-supported>true</async-supported>
+    </filter>
+    <filter-mapping>
+        <filter-name>SessionHydrationFilter</filter-name>
+        <url-pattern>/*</url-pattern>
+    </filter-mapping>
+
+    <filter>
         <filter-name>CsrfFilter</filter-name>
         <filter-class>com.fashionstore.filter.CsrfFilter</filter-class>
         <async-supported>true</async-supported>

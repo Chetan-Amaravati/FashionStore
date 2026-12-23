@@ -1,5 +1,6 @@
 package com.fashionstore.controller;
 
+import com.fashionstore.util.StatelessTokenUtil;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServlet;
@@ -32,6 +33,8 @@ public class LogoutServlet extends HttpServlet {
         clearCookie.setHttpOnly(true);
         clearCookie.setMaxAge(0);
         response.addCookie(clearCookie);
+        StatelessTokenUtil.clearCookie(request, response, StatelessTokenUtil.AUTH_COOKIE_NAME);
+        StatelessTokenUtil.clearCookie(request, response, StatelessTokenUtil.CSRF_COOKIE_NAME);
 
         response.sendRedirect(request.getContextPath() + "/login");
     }

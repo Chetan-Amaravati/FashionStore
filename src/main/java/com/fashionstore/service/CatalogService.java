@@ -63,11 +63,16 @@ public class CatalogService {
     }
 
     public List<ProductImage> getProductImages(int productId) {
-        return productDAO.getProductImages(productId);
+        return cacheService != null
+                ? cacheService.getOrLoadProductImages(productId, () -> productDAO.getProductImages(productId))
+                : productDAO.getProductImages(productId);
     }
 
     public List<Product> getRelatedProducts(int productId, int categoryId, int limit) {
-        return productDAO.getRelatedProducts(productId, categoryId, limit);
+        return cacheService != null
+                ? cacheService.getOrLoadRelatedProducts(productId, categoryId, limit,
+                        () -> productDAO.getRelatedProducts(productId, categoryId, limit))
+                : productDAO.getRelatedProducts(productId, categoryId, limit);
     }
 
     public List<Category> getAllCategories() {
@@ -99,9 +104,18 @@ public class CatalogService {
                                               boolean inStockOnly, String sortBy, int page, int pageSize) {
         Integer categoryId = parsePositiveInt(categoryIdParam);
         if (categoryId == null && categoryName != null && !categoryName.isBlank()) {
-            categoryId = categoryDAO.getCategoryByName(categoryName.trim())
-                    .map(Category::getCategoryId)
-                    .orElse(-1);
+            if (cacheService != null) {
+                String needle = categoryName.trim().toLowerCase();
+                categoryId = getAllCategories().stream()
+                        .filter(c -> needle.equalsIgnoreCase(c.getCategoryName()) || needle.equalsIgnoreCase(c.getSlug()))
+                        .map(Category::getCategoryId)
+                        .findFirst()
+                        .orElse(-1);
+            } else {
+                categoryId = categoryDAO.getCategoryByName(categoryName.trim())
+                        .map(Category::getCategoryId)
+                        .orElse(-1);
+            }
         }
 
         Double minPrice = parseNonNegativeDouble(minPriceParam);
@@ -111,10 +125,30 @@ public class CatalogService {
         String cleanKeyword = trimToNull(keyword);
         String cleanSize = trimToNull(size);
         String cleanColor = trimToNull(color);
+        String cleanSort = sortBy != null ? sortBy.trim() : "default";
+        final Integer resolvedCatId = categoryId;
+
+        if (cacheService != null) {
+            String key = String.join("|",
+                    String.valueOf(cleanKeyword),
+                    String.valueOf(resolvedCatId),
+                    String.valueOf(cleanSize),
+                    String.valueOf(cleanColor),
+                    String.valueOf(minPrice),
+                    String.valueOf(maxPrice),
+                    String.valueOf(inStockOnly),
+                    cleanSort,
+                    String.valueOf(page),
+                    String.valueOf(pageSize));
+            return cacheService.getOrLoadBrowse(key, () -> productDAO.browseProducts(
+                    cleanKeyword, resolvedCatId, cleanSize, cleanColor,
+                    minPrice, maxPrice, inStockOnly, cleanSort, page, pageSize
+            ));
+        }
 
         return productDAO.browseProducts(
-                cleanKeyword, categoryId, cleanSize, cleanColor,
-                minPrice, maxPrice, inStockOnly, sortBy, page, pageSize
+                cleanKeyword, resolvedCatId, cleanSize, cleanColor,
+                minPrice, maxPrice, inStockOnly, cleanSort, page, pageSize
         );
     }
 

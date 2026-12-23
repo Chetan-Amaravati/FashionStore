@@ -1,6 +1,7 @@
 package com.fashionstore.filter;
 
 import com.fashionstore.util.CsrfUtil;
+import com.fashionstore.util.StatelessTokenUtil;
 import jakarta.servlet.Filter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -39,6 +40,9 @@ public class CsrfFilter implements Filter {
             HttpSession session = request.getSession(true);
             String token = CsrfUtil.getOrCreateToken(session);
             request.setAttribute(CsrfUtil.REQUEST_ATTR, token);
+            if (!StatelessTokenUtil.verifyCsrfCookieMatches(request, token)) {
+                StatelessTokenUtil.setCsrfCookie(request, response, token);
+            }
             chain.doFilter(req, res);
             return;
         }

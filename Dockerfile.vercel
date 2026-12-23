@@ -25,7 +25,8 @@ RUN sed -i 's|</Engine>|  <Valve className="org.apache.catalina.valves.RemoteIpV
     && mkdir -p /tmp/uploads /usr/local/tomcat/logs /usr/local/tomcat/temp /usr/local/tomcat/work \
     && chown -R fashionstore:fashionstore /usr/local/tomcat /tmp/uploads
 
-COPY --from=builder --chown=fashionstore:fashionstore /workspace/target/FashionStore.war /usr/local/tomcat/webapps/ROOT.war
+# Pre-exploded directory from Maven build so Vercel cold starts skip runtime WAR extraction
+COPY --from=builder --chown=fashionstore:fashionstore /workspace/target/FashionStore /usr/local/tomcat/webapps/ROOT
 
 # Set PORT=8080 in Vercel Project Environment Variables (or override PORT at runtime)
 ENV PORT=8080 \

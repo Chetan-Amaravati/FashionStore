@@ -8,6 +8,7 @@ import com.fashionstore.model.User;
 import com.fashionstore.service.CartService;
 import com.fashionstore.service.UserService;
 import com.fashionstore.util.CsrfUtil;
+import com.fashionstore.util.StatelessTokenUtil;
 import com.fashionstore.util.ValidationUtil;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
@@ -101,9 +102,11 @@ public class AuthServlet extends HttpServlet {
                     request.changeSessionId();
                 }
                 HttpSession session = request.getSession(true);
-                CsrfUtil.rotateToken(session);
+                String newCsrf = CsrfUtil.rotateToken(session);
                 session.setAttribute("user", user);
                 session.setAttribute("cartCount", cartService.getTotalItemCount(user.getUserId()));
+                StatelessTokenUtil.setCsrfCookie(request, response, newCsrf);
+                StatelessTokenUtil.setAuthCookie(request, response, user);
 
                 String target = resolveSafeNextUrl(request, next, user);
                 response.sendRedirect(target);

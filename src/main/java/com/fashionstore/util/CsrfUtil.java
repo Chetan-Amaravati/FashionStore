@@ -37,13 +37,7 @@ public final class CsrfUtil {
 
     public static boolean isValid(HttpServletRequest request) {
         HttpSession session = request.getSession(false);
-        if (session == null) {
-            return false;
-        }
-        String expected = (String) session.getAttribute(SESSION_ATTR);
-        if (expected == null || expected.isBlank()) {
-            return false;
-        }
+        String expected = session != null ? (String) session.getAttribute(SESSION_ATTR) : null;
         String provided = request.getHeader(HEADER_NAME);
         if (provided == null || provided.isBlank()) {
             provided = request.getParameter(PARAM_NAME);
@@ -51,7 +45,19 @@ public final class CsrfUtil {
         if ((provided == null || provided.isBlank()) && isMultipart(request)) {
             provided = extractMultipartCsrf(request);
         }
-        return PasswordUtil.constantTimeEquals(expected, provided);
+        if (provided == null || provided.isBlank()) {
+            return false;
+        }
+        if (expected != null && !expected.isBlank() && PasswordUtil.constantTimeEquals(expected, provided)) {
+            return true;
+        }
+        // Fallback across stateless/recycled container instances using HMAC-signed HttpOnly FS_CSRF cookie
+        if (StatelessTokenUtil.verifyCsrfCookieMatches(request, provided)) {
+            HttpSession active = request.getSession(true);
+            active.setAttribute(SESSION_ATTR, provided);
+            return true;
+        }
+        return false;
     }
 
     private static boolean isMultipart(HttpServletRequest request) {

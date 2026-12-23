@@ -16,6 +16,7 @@ import javax.sql.DataSource;
 public final class DataSourceProvider {
 
     private static final Logger log = LoggerFactory.getLogger(DataSourceProvider.class);
+    private static final String EXPECTED_SCHEMA_VERSION = "8";
 
     private final HikariDataSource dataSource;
 
@@ -57,6 +58,15 @@ public final class DataSourceProvider {
     }
 
     public MigrateResult runMigrations() {
+        if (!AppConfig.getBoolean("FLYWAY_FORCE_VALIDATE", false) && isSchemaAlreadyAtExpectedVersion()) {
+            log.info("Flyway schema already at v{}; skipping full classpath validation scan", EXPECTED_SCHEMA_VERSION);
+            MigrateResult cached = new MigrateResult();
+            cached.targetSchemaVersion = EXPECTED_SCHEMA_VERSION;
+            cached.initialSchemaVersion = EXPECTED_SCHEMA_VERSION;
+            cached.migrationsExecuted = 0;
+            cached.success = true;
+            return cached;
+        }
         log.info("Running Flyway migrations from classpath:db/migration");
         Flyway flyway = Flyway.configure()
                 .dataSource(dataSource)
@@ -66,6 +76,17 @@ public final class DataSourceProvider {
         log.info("Flyway migration completed: {} migration(s) executed, current schema version={}",
                 result.migrationsExecuted, result.targetSchemaVersion);
         return result;
+    }
+
+    private boolean isSchemaAlreadyAtExpectedVersion() {
+        String sql = "SELECT version FROM flyway_schema_history WHERE success = 1 ORDER BY installed_rank DESC LIMIT 1";
+        try (var conn = dataSource.getConnection();
+             var st = conn.createStatement();
+             var rs = st.executeQuery(sql)) {
+            return rs.next() && EXPECTED_SCHEMA_VERSION.equals(rs.getString(1));
+        } catch (Exception ex) {
+            return false;
+        }
     }
 
     public DataSource getDataSource() {

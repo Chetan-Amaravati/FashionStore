@@ -6,7 +6,9 @@ import com.fashionstore.filter.CsrfFilter;
 import com.fashionstore.filter.SecurityHeadersFilter;
 import com.fashionstore.model.User;
 import com.fashionstore.util.CsrfUtil;
+import com.fashionstore.util.StatelessTokenUtil;
 import jakarta.servlet.FilterChain;
+import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
@@ -89,6 +91,50 @@ class SecurityFiltersTest {
         filter.doFilter(request, response, chain);
 
         verify(chain).doFilter(request, response);
+    }
+
+    @Test
+    void statelessSignedCsrfCookieAllowsPostAcrossRecycledContainers() throws Exception {
+        CsrfFilter filter = new CsrfFilter();
+        HttpSession hydratedSession = mock(HttpSession.class);
+        String token = "stateless-csrf-token-abc123";
+        String signedCookie = StatelessTokenUtil.signValue(token);
+
+        when(request.getContextPath()).thenReturn("");
+        when(request.getRequestURI()).thenReturn("/auth");
+        when(request.getMethod()).thenReturn("POST");
+        when(request.getSession(false)).thenReturn(null);
+        when(request.getSession(true)).thenReturn(hydratedSession);
+        when(request.getHeader(CsrfUtil.HEADER_NAME)).thenReturn(null);
+        when(request.getParameter(CsrfUtil.PARAM_NAME)).thenReturn(token);
+        when(request.getCookies()).thenReturn(new Cookie[]{
+                new Cookie(StatelessTokenUtil.CSRF_COOKIE_NAME, signedCookie)
+        });
+
+        filter.doFilter(request, response, chain);
+
+        verify(hydratedSession).setAttribute(CsrfUtil.SESSION_ATTR, token);
+        verify(chain).doFilter(request, response);
+    }
+
+    @Test
+    void forgedSignedCsrfCookieIsRejected() throws Exception {
+        CsrfFilter filter = new CsrfFilter();
+
+        when(request.getContextPath()).thenReturn("");
+        when(request.getRequestURI()).thenReturn("/auth");
+        when(request.getMethod()).thenReturn("POST");
+        when(request.getSession(false)).thenReturn(null);
+        when(request.getHeader(CsrfUtil.HEADER_NAME)).thenReturn(null);
+        when(request.getParameter(CsrfUtil.PARAM_NAME)).thenReturn("forged-token");
+        when(request.getCookies()).thenReturn(new Cookie[]{
+                new Cookie(StatelessTokenUtil.CSRF_COOKIE_NAME, "forged-token.badSignature")
+        });
+
+        filter.doFilter(request, response, chain);
+
+        verify(response).sendError(eq(HttpServletResponse.SC_FORBIDDEN), anyString());
+        verify(chain, never()).doFilter(any(), any());
     }
 
     @Test
