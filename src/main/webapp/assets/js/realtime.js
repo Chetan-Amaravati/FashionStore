@@ -281,6 +281,17 @@
         }, 12000);
     }
 
+    function markSessionUnauthenticated() {
+        isAuth = false;
+        if (document.body) {
+            document.body.dataset.auth = "false";
+        }
+        const meta = document.getElementById("fs-realtime-meta");
+        if (meta) {
+            meta.dataset.auth = "false";
+        }
+    }
+
     function resyncAfterReconnect() {
         refreshFlashSales();
         if (isAuth) {
@@ -288,7 +299,11 @@
             if (window.FashionStore && document.body.dataset.auth === "true") {
                 window.FashionStore.apiFetch(ctx + "/api/cart")
                     .then((res) => window.FashionStore.updateCartBadge(res.itemCount))
-                    .catch(() => {});
+                    .catch((err) => {
+                        if (err && err.status === 401) {
+                            markSessionUnauthenticated();
+                        }
+                    });
             }
         }
         if (chatState.conversationId) {
@@ -339,7 +354,11 @@
             const res = await window.FashionStore.apiFetch(ctx + "/api/notifications");
             updateNotificationBadge(res.unreadCount || 0);
             renderNotificationList(res.notifications || []);
-        } catch (err) { /* ignore */ }
+        } catch (err) {
+            if (err && err.status === 401) {
+                markSessionUnauthenticated();
+            }
+        }
     }
 
     function updateNotificationBadge(count) {

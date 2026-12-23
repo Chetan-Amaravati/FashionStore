@@ -202,6 +202,30 @@ class SecurityFiltersTest {
     }
 
     @Test
+    void safeGetAdoptsExistingValidSignedCsrfCookieWithoutOverwriting() throws Exception {
+        CsrfFilter filter = new CsrfFilter();
+        HttpSession freshContainerSession = mock(HttpSession.class);
+        String existingToken = "existing-page-token-xyz789";
+        String signedCookie = StatelessTokenUtil.signValue(existingToken);
+
+        when(request.getContextPath()).thenReturn("");
+        when(request.getRequestURI()).thenReturn("/api/flash-sales/active");
+        when(request.getMethod()).thenReturn("GET");
+        when(request.getSession(true)).thenReturn(freshContainerSession);
+        when(freshContainerSession.getAttribute(CsrfUtil.SESSION_ATTR)).thenReturn(null);
+        when(request.getCookies()).thenReturn(new Cookie[]{
+                new Cookie(StatelessTokenUtil.CSRF_COOKIE_NAME, signedCookie)
+        });
+
+        filter.doFilter(request, response, chain);
+
+        verify(freshContainerSession).setAttribute(CsrfUtil.SESSION_ATTR, existingToken);
+        verify(request).setAttribute(CsrfUtil.REQUEST_ATTR, existingToken);
+        verify(response, never()).addCookie(any(Cookie.class));
+        verify(chain).doFilter(request, response);
+    }
+
+    @Test
     void allJspViewsEscapeOutputWithoutRawExpressionScriptlets() throws IOException {
         Path viewsDir = Path.of("src", "main", "webapp", "WEB-INF", "views");
         assertTrue(Files.isDirectory(viewsDir));

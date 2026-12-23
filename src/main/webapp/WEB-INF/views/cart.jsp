@@ -8,12 +8,13 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="csrf-token" content="${fn:escapeXml(_csrfToken)}" />
+    <link rel="icon" type="image/svg+xml" href="${pageContext.request.contextPath}/assets/images/favicon.svg" />
     <title>Shopping Cart — FashionStore</title>
 
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/base.css" />
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/navbar.css" />
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/cart.css" />
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/footer.css" />
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/base.css?v=${fn:escapeXml(applicationScope.assetVersion)}" />
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/navbar.css?v=${fn:escapeXml(applicationScope.assetVersion)}" />
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/cart.css?v=${fn:escapeXml(applicationScope.assetVersion)}" />
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/footer.css?v=${fn:escapeXml(applicationScope.assetVersion)}" />
 </head>
 <body data-ctx="${fn:escapeXml(pageContext.request.contextPath)}" data-auth="${not empty sessionScope.user}">
 
@@ -150,7 +151,7 @@
     </div>
 </section>
 
-<script src="${pageContext.request.contextPath}/assets/js/cart.js" defer></script>
+<script src="${pageContext.request.contextPath}/assets/js/cart.js?v=${fn:escapeXml(applicationScope.assetVersion)}" defer></script>
 <jsp:include page="/WEB-INF/views/partials/footer.jsp" />
 
 </body>

@@ -7,10 +7,11 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="csrf-token" content="${fn:escapeXml(_csrfToken)}" />
+    <link rel="icon" type="image/svg+xml" href="${pageContext.request.contextPath}/assets/images/favicon.svg" />
     <title>Order Success — FashionStore</title>
 
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/base.css" />
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/navbar.css" />
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/base.css?v=${fn:escapeXml(applicationScope.assetVersion)}" />
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/navbar.css?v=${fn:escapeXml(applicationScope.assetVersion)}" />
     <style>
         .success-page { min-height: 80vh; display: flex; align-items: center; justify-content: center; background: var(--bg-cream); padding: 40px 20px; }
         .success-card { background: #fff; padding: 56px 44px; border-radius: 20px; text-align: center; max-width: 540px; width: 100%; box-shadow: var(--shadow-md); }

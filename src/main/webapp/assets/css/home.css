@@ -156,6 +156,7 @@
 }
 
 .product-card .card-img {
+    position: relative;
     width: 100%;
     aspect-ratio: 3/4;
     overflow: hidden;

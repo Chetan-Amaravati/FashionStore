@@ -38,7 +38,7 @@ public class CsrfFilter implements Filter {
 
         if (SAFE_METHODS.contains(request.getMethod().toUpperCase())) {
             HttpSession session = request.getSession(true);
-            String token = CsrfUtil.getOrCreateToken(session);
+            String token = CsrfUtil.getOrCreateToken(request, session);
             request.setAttribute(CsrfUtil.REQUEST_ATTR, token);
             if (!StatelessTokenUtil.verifyCsrfCookieMatches(request, token)) {
                 StatelessTokenUtil.setCsrfCookie(request, response, token);
@@ -67,7 +67,7 @@ public class CsrfFilter implements Filter {
 
         HttpSession session = request.getSession(false);
         if (session != null) {
-            request.setAttribute(CsrfUtil.REQUEST_ATTR, CsrfUtil.getOrCreateToken(session));
+            request.setAttribute(CsrfUtil.REQUEST_ATTR, CsrfUtil.getOrCreateToken(request, session));
         }
         chain.doFilter(req, res);
     }
@@ -81,6 +81,7 @@ public class CsrfFilter implements Filter {
     private static boolean isStaticOrProbePath(String path) {
         return path.startsWith("/assets/")
                 || path.startsWith("/uploads/")
+                || path.equals("/favicon.ico")
                 || path.equals("/health")
                 || path.equals("/ready")
                 || path.equals("/metrics")

@@ -51,7 +51,7 @@ public class SessionHydrationFilter implements Filter {
                             activeSession.setAttribute("user", hydrated);
                             activeSession.setAttribute("cartCount",
                                     reg.getCartService().getTotalItemCount(hydrated.getUserId()));
-                            CsrfUtil.getOrCreateToken(activeSession);
+                            CsrfUtil.getOrCreateToken(request, activeSession);
                             // Sliding refresh of auth cookie
                             StatelessTokenUtil.setAuthCookie(request, response, hydrated);
                             log.debug("Hydrated stateless session for userId={}", hydrated.getUserId());

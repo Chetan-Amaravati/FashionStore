@@ -22,7 +22,7 @@ public final class StatelessTokenUtil {
 
     public static final String CSRF_COOKIE_NAME = "FS_CSRF";
     public static final String AUTH_COOKIE_NAME = "FS_AUTH";
-    private static final long AUTH_TTL_SECONDS = 4L * 60 * 60; // 4 hours sliding expiry
+    private static final long AUTH_TTL_SECONDS = 24L * 60 * 60; // 24 hours persistent session hydration
     private static final int CSRF_MAX_AGE_SECONDS = 12 * 60 * 60;
     private static final byte[] SIGNING_KEY = deriveSigningKey();
 
@@ -71,12 +71,19 @@ public final class StatelessTokenUtil {
         writeCookie(request, response, CSRF_COOKIE_NAME, signed, CSRF_MAX_AGE_SECONDS);
     }
 
+    public static String extractValidCsrfToken(HttpServletRequest request) {
+        if (request == null) {
+            return null;
+        }
+        String signed = readCookie(request, CSRF_COOKIE_NAME);
+        return verifySignedValue(signed);
+    }
+
     public static boolean verifyCsrfCookieMatches(HttpServletRequest request, String providedToken) {
         if (request == null || providedToken == null || providedToken.isBlank()) {
             return false;
         }
-        String signed = readCookie(request, CSRF_COOKIE_NAME);
-        String verifiedRaw = verifySignedValue(signed);
+        String verifiedRaw = extractValidCsrfToken(request);
         return verifiedRaw != null && PasswordUtil.constantTimeEquals(verifiedRaw, providedToken);
     }
 

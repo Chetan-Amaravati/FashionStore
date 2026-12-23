@@ -212,6 +212,6 @@
     </div>
 </main>
 
-<script src="${pageContext.request.contextPath}/assets/js/admin-live.js" defer></script>
+<script src="${pageContext.request.contextPath}/assets/js/admin-live.js?v=${fn:escapeXml(applicationScope.assetVersion)}" defer></script>
 </body>
 </html>

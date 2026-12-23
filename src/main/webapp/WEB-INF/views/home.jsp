@@ -118,11 +118,22 @@
         <div class="featured-grid">
             <c:forEach var="product" items="${featuredProducts}">
                 <div class="product-card" data-product-id="${product.productId}">
-                    <a href="${pageContext.request.contextPath}${product.seoPath}" class="card-img">
-                        <img src="${fn:startsWith(product.imagePath, 'http') ? fn:escapeXml(product.imagePath) : pageContext.request.contextPath.concat(fn:escapeXml(product.imagePath))}"
-                             alt="${fn:escapeXml(product.name)}"
-                             loading="lazy" decoding="async" />
-                    </a>
+                    <div class="card-img">
+                        <a href="${pageContext.request.contextPath}${product.seoPath}" style="display:block;width:100%;height:100%;">
+                            <img src="${fn:startsWith(product.imagePath, 'http') ? fn:escapeXml(product.imagePath) : pageContext.request.contextPath.concat(fn:escapeXml(product.imagePath))}"
+                                 alt="${fn:escapeXml(product.name)}"
+                                 loading="lazy" decoding="async" />
+                        </a>
+                        <c:set var="isWished" value="${wishlistedIds != null and wishlistedIds.contains(product.productId)}" />
+                        <button type="button"
+                                class="card-wishlist-btn js-wishlist-toggle ${isWished ? 'active' : ''}"
+                                data-product-id="${product.productId}"
+                                aria-pressed="${isWished}"
+                                title="${isWished ? 'Remove from Wishlist' : 'Save to Wishlist'}"
+                                aria-label="Save ${fn:escapeXml(product.name)} to Wishlist">
+                            ♥
+                        </button>
+                    </div>
                     <div class="card-body">
                         <div>
                             <h4>

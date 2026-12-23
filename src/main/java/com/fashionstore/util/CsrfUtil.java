@@ -29,6 +29,26 @@ public final class CsrfUtil {
         return token;
     }
 
+    /**
+     * Resolves the active session's CSRF token, first adopting an existing valid signed
+     * {@code FS_CSRF} cookie so concurrent tabs or load-balanced containers never overwrite
+     * a live token that is already embedded in the user's open HTML forms and meta tags.
+     */
+    public static String getOrCreateToken(HttpServletRequest request, HttpSession session) {
+        String token = (String) session.getAttribute(SESSION_ATTR);
+        if (token != null && !token.isBlank()) {
+            return token;
+        }
+        String existingCookieToken = StatelessTokenUtil.extractValidCsrfToken(request);
+        if (existingCookieToken != null && !existingCookieToken.isBlank()) {
+            session.setAttribute(SESSION_ATTR, existingCookieToken);
+            return existingCookieToken;
+        }
+        token = PasswordUtil.generateRandomToken(32);
+        session.setAttribute(SESSION_ATTR, token);
+        return token;
+    }
+
     public static String rotateToken(HttpSession session) {
         String token = PasswordUtil.generateRandomToken(32);
         session.setAttribute(SESSION_ATTR, token);

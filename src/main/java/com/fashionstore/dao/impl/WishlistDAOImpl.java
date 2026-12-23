@@ -12,8 +12,10 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 public class WishlistDAOImpl implements WishlistDAO {
 
@@ -56,6 +58,25 @@ public class WishlistDAOImpl implements WishlistDAO {
         } catch (SQLException e) {
             log.error("Failed to fetch wishlist for userId={}", userId, e);
             throw new DataAccessException("Failed to fetch wishlist", e);
+        }
+    }
+
+    @Override
+    public Set<Integer> getWishlistProductIdsByUser(int userId) {
+        String sql = "SELECT product_id FROM wishlists WHERE user_id = ?";
+        Set<Integer> ids = new HashSet<>();
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, userId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    ids.add(rs.getInt(1));
+                }
+            }
+            return ids;
+        } catch (SQLException e) {
+            log.error("Failed to fetch wishlist IDs for userId={}", userId, e);
+            throw new DataAccessException("Failed to fetch wishlist IDs", e);
         }
     }
 

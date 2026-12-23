@@ -26,6 +26,10 @@ public class WishlistService {
         return wishlistDAO.getWishlistByUser(userId);
     }
 
+    public java.util.Set<Integer> getWishlistProductIds(int userId) {
+        return wishlistDAO.getWishlistProductIdsByUser(userId);
+    }
+
     public boolean isInWishlist(int userId, int productId) {
         return wishlistDAO.isInWishlist(userId, productId);
     }

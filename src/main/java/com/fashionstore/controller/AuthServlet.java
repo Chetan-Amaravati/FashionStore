@@ -71,7 +71,7 @@ public class AuthServlet extends HttpServlet {
                 HttpSession session = request.getSession(true);
                 session.setAttribute("flashSuccess",
                         "Account created! Check your email for a verification link, then sign in.");
-                response.sendRedirect(request.getContextPath() + "/login");
+                response.sendRedirect(request.getContextPath() + "/login?registered=1");
             } else {
                 request.setAttribute("error", "Registration could not be completed. Please try again.");
                 request.getRequestDispatcher("/WEB-INF/views/register.jsp").forward(request, response);

@@ -173,10 +173,12 @@
                                                 <span class="card-badge-stock in js-card-stock-badge">In Stock</span>
                                             </c:otherwise>
                                         </c:choose>
+                                        <c:set var="isWished" value="${wishlistedIds != null and wishlistedIds.contains(product.productId)}" />
                                         <button type="button"
-                                                class="card-wishlist-btn js-wishlist-toggle"
+                                                class="card-wishlist-btn js-wishlist-toggle ${isWished ? 'active' : ''}"
                                                 data-product-id="${product.productId}"
-                                                title="Save to Wishlist"
+                                                aria-pressed="${isWished}"
+                                                title="${isWished ? 'Remove from Wishlist' : 'Save to Wishlist'}"
                                                 aria-label="Save ${fn:escapeXml(product.name)} to Wishlist">
                                             ♥
                                         </button>

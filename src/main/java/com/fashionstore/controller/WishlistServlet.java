@@ -66,7 +66,16 @@ public class WishlistServlet extends HttpServlet {
                 response.sendRedirect(request.getContextPath() + "/wishlist");
                 return;
             }
-            boolean saved = wishlistService.toggle(user.getUserId(), productId);
+            boolean forceAdd = isApi && "add".equalsIgnoreCase(request.getParameter("mode"));
+            boolean saved;
+            if (forceAdd) {
+                saved = true;
+                if (!wishlistService.isInWishlist(user.getUserId(), productId)) {
+                    wishlistService.toggle(user.getUserId(), productId);
+                }
+            } else {
+                saved = wishlistService.toggle(user.getUserId(), productId);
+            }
             if (isApi) {
                 response.setContentType("application/json");
                 response.setCharacterEncoding("UTF-8");

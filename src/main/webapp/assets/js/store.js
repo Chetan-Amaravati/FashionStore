@@ -3,7 +3,29 @@
 
     function getContextPath() {
         const body = document.body;
-        return body && body.dataset.ctx ? body.dataset.ctx : "";
+        if (body && body.dataset && body.dataset.ctx !== undefined) {
+            return body.dataset.ctx;
+        }
+        const meta = document.getElementById("fs-realtime-meta");
+        return meta && meta.dataset && meta.dataset.ctx ? meta.dataset.ctx : "";
+    }
+
+    function isAuthenticated() {
+        if (document.body && document.body.dataset && document.body.dataset.auth === "true") {
+            return true;
+        }
+        const meta = document.getElementById("fs-realtime-meta");
+        return Boolean(meta && meta.dataset && meta.dataset.auth === "true");
+    }
+
+    function redirectToLogin(pendingKey, pendingPayload) {
+        try {
+            if (pendingKey && pendingPayload) {
+                sessionStorage.setItem(pendingKey, JSON.stringify(pendingPayload));
+            }
+        } catch (e) { /* storage disabled */ }
+        const nextUrl = window.location.pathname + window.location.search;
+        window.location.href = getContextPath() + "/login?next=" + encodeURIComponent(nextUrl);
     }
 
     function getCsrfToken() {
@@ -81,24 +103,42 @@
         }
     }
 
+    function syncWishlistButtonsState(productId, saved) {
+        document.querySelectorAll('.js-wishlist-toggle[data-product-id="' + productId + '"]').forEach((target) => {
+            target.classList.toggle("active", saved);
+            target.setAttribute("aria-pressed", String(saved));
+            target.title = saved ? "Remove from Wishlist" : "Save to Wishlist";
+            const label = target.querySelector(".js-wishlist-label");
+            if (label) {
+                label.textContent = saved ? "Saved in Wishlist" : "Save to Wishlist";
+            }
+        });
+    }
+
     function initAjaxQuickAdd() {
         document.addEventListener("submit", async (e) => {
             const form = e.target;
             if (!form.classList || !form.classList.contains("js-ajax-cart-form")) {
                 return;
             }
-            if (document.body.dataset.auth !== "true") {
-                return; // Let standard POST redirect cleanly to /login
-            }
             e.preventDefault();
-            const btn = form.querySelector('button[type="submit"]');
-            if (btn) btn.disabled = true;
-
             const payload = {
                 productId: form.querySelector('[name="productId"]') ? form.querySelector('[name="productId"]').value : null,
                 variantId: form.querySelector('[name="variantId"]') ? form.querySelector('[name="variantId"]').value : null,
                 quantity: form.querySelector('[name="quantity"]') ? form.querySelector('[name="quantity"]').value : 1
             };
+            if (!isAuthenticated()) {
+                redirectToLogin("fs.pendingCartAdd", payload);
+                return;
+            }
+
+            const btn = form.querySelector('button[type="submit"]');
+            const origText = btn ? btn.textContent : "";
+            if (btn) {
+                btn.disabled = true;
+                btn.setAttribute("aria-busy", "true");
+                btn.textContent = "Adding...";
+            }
 
             try {
                 const res = await apiFetch(getContextPath() + "/api/cart/add", {
@@ -110,12 +150,16 @@
                 showToast(res.message || "Added to shopping bag", "success");
             } catch (err) {
                 if (err.status === 401) {
-                    window.location.href = getContextPath() + "/login";
+                    redirectToLogin("fs.pendingCartAdd", payload);
                     return;
                 }
                 showToast(err.message || "Could not add item", "error");
             } finally {
-                if (btn) btn.disabled = false;
+                if (btn) {
+                    btn.disabled = false;
+                    btn.removeAttribute("aria-busy");
+                    btn.textContent = origText;
+                }
             }
         });
     }
@@ -124,11 +168,18 @@
         document.addEventListener("click", async (e) => {
             const btn = e.target.closest(".js-wishlist-toggle");
             if (!btn) return;
-            if (document.body.dataset.auth !== "true") {
-                window.location.href = getContextPath() + "/login";
+            e.preventDefault();
+            e.stopPropagation();
+
+            const productId = btn.dataset.productId;
+            if (!isAuthenticated()) {
+                redirectToLogin("fs.pendingWishlist", { productId: Number(productId) });
                 return;
             }
-            const productId = btn.dataset.productId;
+            if (btn.dataset.busy === "1") return;
+            btn.dataset.busy = "1";
+            btn.disabled = true;
+
             try {
                 const res = await apiFetch(getContextPath() + "/api/wishlist/toggle", {
                     method: "POST",
@@ -136,17 +187,56 @@
                     body: JSON.stringify({ productId: Number(productId) })
                 });
                 const saved = Boolean(res.inWishlist);
-                btn.classList.toggle("active", saved);
-                btn.setAttribute("aria-pressed", String(saved));
-                const label = btn.querySelector(".js-wishlist-label");
-                if (label) {
-                    label.textContent = saved ? "Saved in Wishlist" : "Save to Wishlist";
-                }
+                syncWishlistButtonsState(productId, saved);
                 showToast(saved ? "Saved to wishlist" : "Removed from wishlist", "success");
             } catch (err) {
+                if (err.status === 401) {
+                    redirectToLogin("fs.pendingWishlist", { productId: Number(productId) });
+                    return;
+                }
                 showToast(err.message || "Could not update wishlist", "error");
+            } finally {
+                delete btn.dataset.busy;
+                btn.disabled = false;
             }
         });
+    }
+
+    async function replayPendingActions() {
+        if (!isAuthenticated()) return;
+        try {
+            const rawCart = sessionStorage.getItem("fs.pendingCartAdd");
+            if (rawCart) {
+                sessionStorage.removeItem("fs.pendingCartAdd");
+                const payload = JSON.parse(rawCart);
+                if (payload && (payload.productId || payload.variantId)) {
+                    const res = await apiFetch(getContextPath() + "/api/cart/add", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(payload)
+                    });
+                    updateCartBadge(res.itemCount);
+                    showToast(res.message || "Added your item to shopping bag", "success");
+                }
+            }
+        } catch (err) { /* ignore replay failure */ }
+
+        try {
+            const rawWish = sessionStorage.getItem("fs.pendingWishlist");
+            if (rawWish) {
+                sessionStorage.removeItem("fs.pendingWishlist");
+                const payload = JSON.parse(rawWish);
+                if (payload && payload.productId) {
+                    const res = await apiFetch(getContextPath() + "/api/wishlist/toggle?mode=add", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ productId: Number(payload.productId) })
+                    });
+                    syncWishlistButtonsState(payload.productId, Boolean(res.inWishlist));
+                    showToast("Saved to wishlist", "success");
+                }
+            }
+        } catch (err) { /* ignore replay failure */ }
     }
 
     function initThemeToggle() {
@@ -192,7 +282,7 @@
     }
 
     function refreshCartBadgeOnLoad() {
-        if (document.body.dataset.auth !== "true") return;
+        if (!isAuthenticated()) return;
         apiFetch(getContextPath() + "/api/cart")
             .then((res) => updateCartBadge(res.itemCount))
             .catch(() => {});
@@ -213,5 +303,6 @@
         initWishlistButtons();
         initLazyImageSkeletons();
         refreshCartBadgeOnLoad();
+        replayPendingActions();
     });
 })();

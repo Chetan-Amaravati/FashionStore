@@ -10,9 +10,9 @@
     <link rel="icon" type="image/svg+xml" href="${pageContext.request.contextPath}/assets/images/favicon.svg" />
     <title>Login — FashionStore</title>
 
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/base.css" />
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/navbar.css" />
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/auth.css" />
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/base.css?v=${fn:escapeXml(applicationScope.assetVersion)}" />
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/navbar.css?v=${fn:escapeXml(applicationScope.assetVersion)}" />
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/auth.css?v=${fn:escapeXml(applicationScope.assetVersion)}" />
 </head>
 <body data-ctx="${fn:escapeXml(pageContext.request.contextPath)}" data-auth="${not empty sessionScope.user}">
 
@@ -28,6 +28,12 @@
                 <c:out value="${sessionScope.flashSuccess}" />
             </div>
             <c:remove var="flashSuccess" scope="session" />
+        </c:if>
+
+        <c:if test="${empty sessionScope.flashSuccess and param.registered eq '1'}">
+            <div class="auth-success" style="background:#ecfdf5;color:#065f46;padding:12px 16px;border-radius:8px;font-size:14px;margin-bottom:20px;text-align:center;border:1px solid #a7f3d0;">
+                Account created! Please sign in to continue.
+            </div>
         </c:if>
 
         <c:if test="${not empty error}">

@@ -4,24 +4,31 @@ import com.fashionstore.config.ServiceRegistry;
 import com.fashionstore.dto.PagedResult;
 import com.fashionstore.exception.ValidationException;
 import com.fashionstore.model.Product;
+import com.fashionstore.model.User;
 import com.fashionstore.service.CatalogService;
+import com.fashionstore.service.WishlistService;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 
 import java.io.IOException;
+import java.util.Set;
 
 @WebServlet("/products")
 public class ProductServlet extends HttpServlet {
 
     private static final int DEFAULT_PAGE_SIZE = 12;
     private CatalogService catalogService;
+    private WishlistService wishlistService;
 
     @Override
     public void init() {
-        catalogService = ServiceRegistry.from(getServletContext()).getCatalogService();
+        ServiceRegistry reg = ServiceRegistry.from(getServletContext());
+        catalogService = reg.getCatalogService();
+        wishlistService = reg.getWishlistService();
     }
 
     @Override
@@ -67,6 +74,13 @@ public class ProductServlet extends HttpServlet {
         request.setAttribute("selectedMaxPrice", maxPrice);
         request.setAttribute("selectedSort", sortBy);
         request.setAttribute("selectedInStock", inStockOnly);
+
+        HttpSession session = request.getSession(false);
+        User user = session != null ? (User) session.getAttribute("user") : null;
+        Set<Integer> wishlistedIds = user != null
+                ? wishlistService.getWishlistProductIds(user.getUserId())
+                : Set.of();
+        request.setAttribute("wishlistedIds", wishlistedIds);
 
         request.getRequestDispatcher("/WEB-INF/views/products.jsp").forward(request, response);
     }

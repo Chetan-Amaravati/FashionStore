@@ -27,7 +27,7 @@ public class AppBootstrapListener implements ServletContextListener {
     public void contextInitialized(ServletContextEvent sce) {
         log.info("Starting FashionStore application bootstrap");
         ServletContext context = sce.getServletContext();
-        context.setAttribute("assetVersion", "20261222p9");
+        context.setAttribute("assetVersion", "20261223p10");
         configureSessionSecurity(context);
 
         try {

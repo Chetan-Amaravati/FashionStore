@@ -274,7 +274,7 @@
 </main>
 </div>
 
-<script src="${pageContext.request.contextPath}/assets/js/product-detail.js" defer></script>
+<script src="${pageContext.request.contextPath}/assets/js/product-detail.js?v=${fn:escapeXml(applicationScope.assetVersion)}" defer></script>
 <jsp:include page="/WEB-INF/views/partials/footer.jsp" />
 
 </body>
