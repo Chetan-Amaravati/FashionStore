@@ -1,5 +1,6 @@
 package com.fashionstore.filter;
 
+import com.fashionstore.config.AppConfig;
 import jakarta.servlet.Filter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -53,6 +54,13 @@ public class CompressionCacheFilter implements Filter {
 
     private static boolean shouldCompress(HttpServletRequest request, String path) {
         if (!"GET".equalsIgnoreCase(request.getMethod())) {
+            return false;
+        }
+        // Behind Vercel Edge / managed CDN proxy that negotiates br/gzip natively,
+        // avoid origin-level GZIP wrapping so edge compression never mismatches Content-Encoding.
+        if (request.getHeader("X-Vercel-Id") != null
+                || request.getHeader("X-Vercel-Forwarded-For") != null
+                || AppConfig.getBoolean("DISABLE_APP_GZIP", "production".equalsIgnoreCase(AppConfig.get("APP_ENV", "")))) {
             return false;
         }
         String ae = request.getHeader("Accept-Encoding");

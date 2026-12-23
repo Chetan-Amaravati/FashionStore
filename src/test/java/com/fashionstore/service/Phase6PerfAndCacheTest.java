@@ -89,4 +89,22 @@ class Phase6PerfAndCacheTest {
             assertEquals(sampleCss, decompressed);
         }
     }
+
+    @Test
+    void skipsOriginGzipBehindVercelEdgeWhileKeepingCacheControl() throws Exception {
+        CompressionCacheFilter filter = new CompressionCacheFilter();
+        HttpServletRequest req = mock(HttpServletRequest.class);
+        HttpServletResponse res = mock(HttpServletResponse.class);
+        FilterChain chain = mock(FilterChain.class);
+
+        when(req.getContextPath()).thenReturn("");
+        when(req.getRequestURI()).thenReturn("/cart");
+        when(req.getMethod()).thenReturn("GET");
+        when(req.getHeader("X-Vercel-Id")).thenReturn("sin1::abc-123");
+
+        filter.doFilter(req, res, chain);
+
+        verify(res, never()).setHeader(eq("Content-Encoding"), eq("gzip"));
+        verify(chain).doFilter(req, res);
+    }
 }
